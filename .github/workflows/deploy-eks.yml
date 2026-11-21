@@ -1,0 +1,72 @@
+name: Deploy demo to EKS
+
+on:
+  push:
+    paths:
+      - app/**
+      - infra/k8s/deployment.yaml
+      - .github/workflows/deploy-eks.yml
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    if: >-
+      github.event.repository.private && github.ref_type == 'branch' &&
+      github.ref_name == github.event.repository.default_branch && vars.AWS_ROLE_ARN != ''
+    concurrency:
+      group: eks-backend-capstone
+      cancel-in-progress: true
+    runs-on: [self-hosted, linux, x64, eks-demo]
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      ECR_IMAGE: ${{ vars.ECR_IMAGE }}
+      EKS_CLUSTER: ${{ vars.EKS_CLUSTER }}
+
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          aws-region: ${{ vars.AWS_REGION }}
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          unset-current-credentials: true
+
+      - name: Build and publish to ECR
+        id: publish
+        run: |
+          if [[ ! "$ECR_IMAGE" =~ ^[0-9]{12}\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com/[a-z0-9_/-]+$ ]]; then
+            echo 'Set ECR_IMAGE to a private ECR repository URI without a tag' >&2
+            exit 1
+          fi
+          registry=${ECR_IMAGE%%/*}
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          trap 'docker logout "$registry" >/dev/null' EXIT
+          docker buildx build --platform linux/amd64 --push \
+            --build-arg "APP_VERSION=$GITHUB_SHA" \
+            --tag "$ECR_IMAGE:$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --metadata-file "$RUNNER_TEMP/build-metadata.json" app
+          digest=$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' \
+            "$RUNNER_TEMP/build-metadata.json")
+          echo "image=$ECR_IMAGE@$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy image to EKS
+        env:
+          IMAGE: ${{ steps.publish.outputs.image }}
+        run: |
+          kube_dir=$(mktemp -d "$RUNNER_TEMP/kube.XXXXXX")
+          trap 'rm -f "$KUBECONFIG"; rmdir "$kube_dir"' EXIT
+          export KUBECONFIG="$kube_dir/config"
+          aws eks update-kubeconfig --name "${EKS_CLUSTER:?set EKS_CLUSTER}" \
+            --alias eks-backend-demo --kubeconfig "$KUBECONFIG"
+          kubectl set image --local -f infra/k8s/deployment.yaml "app=$IMAGE" -o yaml |
+            kubectl --context eks-backend-demo -n backend-capstone apply -f -
+          kubectl --context eks-backend-demo -n backend-capstone rollout status deploy/demo --timeout=10m
+          echo "Deployed $IMAGE"
