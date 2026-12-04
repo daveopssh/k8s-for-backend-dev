@@ -1,6 +1,6 @@
 # 06 — De Ingress a Gateway API
 
-[Índice del curso](../README.md). Sigue el cluster de [05 — Services](05-service.md), con Deployment `demo` en `1.0`, Secret y Service creados. En esta lección, la `1.1` de la parte 02 solo se usa en el ejercicio opcional.
+[Índice del curso](../README.md). Sigue el cluster de [05b — ConfigMaps](05b-configmap.md), con Deployment `demo` en `1.0`, Secret, ConfigMap `app-config` y Service creados. En esta lección, la `1.1` de la parte 02 solo se usa en el ejercicio opcional.
 
 Este laboratorio usa el namespace `default`. Cierra los port-forwards anteriores y confirma que estás en el cluster local, no en el del trabajo:
 
@@ -177,7 +177,7 @@ kubectl -n default delete -f manifests/gateway.yaml
 helm uninstall ngf --namespace nginx-gateway
 ```
 
-No borres `demo`, su Secret ni su Service: seguimos con el mismo backend en [07 — Workers, Jobs y CronJobs](07-cronjobs.md). Las CRDs de Gateway API se quedan hasta el borrado final del cluster local. No borres CRDs manualmente en un cluster compartido: eliminarías también sus recursos.
+No borres `demo`, su Secret, su Service ni el ConfigMap `app-config`: seguimos con el mismo backend en [07 — Workers, Jobs y CronJobs](07-cronjobs.md). Las CRDs de Gateway API se quedan hasta el borrado final del cluster local. No borres CRDs manualmente en un cluster compartido: eliminarías también sus recursos.
 
 ## Referencias
 

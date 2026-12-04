@@ -1,0 +1,7 @@
+# Lección 05b. Configuración no sensible de la API. La lee deployment-05.yaml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+data:
+  MESSAGE: hola desde un ConfigMap

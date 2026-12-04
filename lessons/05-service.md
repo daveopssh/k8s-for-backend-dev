@@ -1,6 +1,6 @@
 # 05 — Services: un nombre estable para tu API
 
-[Índice del curso](../README.md). Sigue el cluster de la [parte 04](04-deployment.md), con Deployment `demo` y Secret creados, contexto `kind-backend`.
+[Índice del curso](../README.md). Sigue el cluster de la [parte 04b](04b-recursos.md), con Deployment `demo` (con requests y limits) y Secret creados, contexto `kind-backend`.
 
 ```bash
 kubectl config current-context
@@ -119,4 +119,4 @@ Antes conectabas al 8080 de un Pod elegido desde el Deployment. Ahora le indicas
 
 El nombre `demo` es para los clientes dentro del cluster; tu laptop no lo resuelve automáticamente. Si el Pod elegido termina, vuelve a abrir el port-forward.
 
-Cierra el túnel al terminar. La [parte 06 — De Ingress a Gateway API](06-ingress-gateway.md) usa este Deployment, Secret y Service para probar la entrada HTTP.
+Cierra el túnel al terminar. La [parte 05b — ConfigMaps](05b-configmap.md) mueve `MESSAGE` a un ConfigMap sobre este mismo Deployment y Service.

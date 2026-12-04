@@ -1,0 +1,39 @@
+# Lección 08b, escenario 6. Pods Ready, pero el selector del Service tiene un typo: sin endpoints.
+# Se aplica solo en el namespace diagnostico.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: etiqueta
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: etiqueta
+  template:
+    metadata:
+      labels:
+        app: etiqueta
+    spec:
+      containers:
+        - name: app
+          image: demo-api:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: etiqueta
+spec:
+  selector:
+    # Error a propósito: sobra una "s"
+    app: etiquetas
+  ports:
+    - port: 80
+      targetPort: 8080

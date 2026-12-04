@@ -264,6 +264,6 @@ kubectl port-forward deploy/demo 18080:8080
 curl -s localhost:18080
 ```
 
-La respuesta debe traer `"token_set": true`. La [parte 05](05-service.md) parte de este Deployment con el Secret y crea el Service.
+La respuesta debe traer `"token_set": true`. La [parte 04b](04b-recursos.md) parte de este Deployment con el Secret y le agrega requests y limits.
 
 Cierra el port-forward al terminar.

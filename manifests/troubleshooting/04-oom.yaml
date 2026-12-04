@@ -1,0 +1,39 @@
+# Lección 08b, escenario 4. Reserva 128 MiB con un límite de 32Mi: OOMKilled y CrashLoopBackOff.
+# Se aplica solo en el namespace diagnostico.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oom
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: oom
+  template:
+    metadata:
+      labels:
+        app: oom
+    spec:
+      containers:
+        - name: app
+          image: demo-api:1.0
+          imagePullPolicy: IfNotPresent
+          # Reemplaza el servidor. b"x" * N escribe en toda la memoria, no la reserva sin usar.
+          command:
+            - python
+            - -c
+            - |
+              import time
+
+              print("reservando 128 MiB", flush=True)
+              data = b"x" * (128 * 1024 * 1024)
+              print("listo", len(data) // (1024 * 1024), "MiB", flush=True)
+              time.sleep(3600)
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 200m
+              # Error a propósito: no alcanza para 128 MiB
+              memory: 32Mi

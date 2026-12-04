@@ -1,0 +1,22 @@
+# Lección 08b, escenario 1. La imagen demo-api:9.9 no existe: ErrImagePull / ImagePullBackOff.
+# Se aplica solo en el namespace diagnostico.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: imagen
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: imagen
+  template:
+    metadata:
+      labels:
+        app: imagen
+    spec:
+      containers:
+        - name: app
+          image: demo-api:9.9
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080

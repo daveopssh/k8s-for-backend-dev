@@ -7,7 +7,7 @@ variable "aws_region" {
 variable "github_repository" {
   description = "Segmento del repositorio en el sub de GitHub OIDC: OWNER@ID/REPO@ID u OWNER/REPO (legado)."
   type        = string
-  default     = "daveopssh/k8s-for-backed-dev"
+  default     = "daveopssh/k8s-for-backend-dev"
 
   validation {
     condition     = can(regex("^[A-Za-z0-9-]+@[0-9]+/[A-Za-z0-9_.-]+@[0-9]+$|^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$", var.github_repository))

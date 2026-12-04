@@ -1,0 +1,17 @@
+# Pod suelto, solo para el demo. No lo dejes corriendo: no se recrea si muere.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: demo-pod
+  labels:
+    app: demo-pod
+spec:
+  containers:
+    - name: app
+      image: demo-api:1.0
+      imagePullPolicy: IfNotPresent
+      ports:
+        - containerPort: 8080
+      env:
+        - name: MESSAGE
+          value: hola desde un pod

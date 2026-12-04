@@ -4,19 +4,18 @@ on:
   push:
     paths:
       - app/**
-      - infra/k8s/deployment.yaml
       - .github/workflows/deploy-eks.yml
   workflow_dispatch:
 
 jobs:
   deploy:
     if: >-
-      github.event.repository.private && github.ref_type == 'branch' &&
+      github.ref_type == 'branch' &&
       github.ref_name == github.event.repository.default_branch && vars.AWS_ROLE_ARN != ''
     concurrency:
-      group: eks-backend-capstone
+      group: eks-backend
       cancel-in-progress: true
-    runs-on: [self-hosted, linux, x64, eks-demo]
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
@@ -38,6 +37,16 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           unset-current-credentials: true
+
+      - name: Install kubectl 1.37
+        run: |
+          version=$(curl -fsSL https://dl.k8s.io/release/stable-1.37.txt)
+          url="https://dl.k8s.io/release/$version/bin/linux/amd64/kubectl"
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSLo "$RUNNER_TEMP/bin/kubectl" "$url"
+          echo "$(curl -fsSL "$url.sha256")  $RUNNER_TEMP/bin/kubectl" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/bin/kubectl"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Build and publish to ECR
         id: publish
@@ -66,7 +75,7 @@ jobs:
           export KUBECONFIG="$kube_dir/config"
           aws eks update-kubeconfig --name "${EKS_CLUSTER:?set EKS_CLUSTER}" \
             --alias eks-backend-demo --kubeconfig "$KUBECONFIG"
-          kubectl set image --local -f infra/k8s/deployment.yaml "app=$IMAGE" -o yaml |
-            kubectl --context eks-backend-demo -n backend-capstone apply -f -
-          kubectl --context eks-backend-demo -n backend-capstone rollout status deploy/demo --timeout=10m
+          kubectl set image --local -f app/k8s/deployment.yaml "app=$IMAGE" -o yaml |
+            kubectl --context eks-backend-demo -n backend apply -f -
+          kubectl --context eks-backend-demo -n backend rollout status deploy/demo --timeout=10m
           echo "Deployed $IMAGE"

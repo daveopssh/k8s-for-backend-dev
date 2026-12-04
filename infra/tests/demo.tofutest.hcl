@@ -108,3 +108,30 @@ run "demo_has_managed_compute" {
     error_message = "VPC CNI permissions must be scoped to the aws-node service account."
   }
 }
+
+run "demo_api_pod_identity_is_scoped" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_eks_pod_identity_association.demo_api.namespace == "backend" &&
+      aws_eks_pod_identity_association.demo_api.service_account == "demo"
+    )
+    error_message = "The demo API role must be associated only with backend/demo."
+  }
+
+  assert {
+    condition = (
+      jsondecode(aws_iam_role.demo_api.assume_role_policy).Statement[0].Principal.Service == "pods.eks.amazonaws.com" &&
+      toset(jsondecode(aws_iam_role.demo_api.assume_role_policy).Statement[0].Action) == toset(["sts:AssumeRole", "sts:TagSession"]) &&
+      jsondecode(aws_iam_role.demo_api.assume_role_policy).Statement[0].Condition.StringEquals["aws:RequestTag/kubernetes-namespace"] == "backend" &&
+      jsondecode(aws_iam_role.demo_api.assume_role_policy).Statement[0].Condition.StringEquals["aws:RequestTag/kubernetes-service-account"] == "demo"
+    )
+    error_message = "The demo API trust policy must accept only EKS Pod Identity for backend/demo."
+  }
+
+  assert {
+    condition     = aws_s3_bucket.demo.force_destroy
+    error_message = "The demo bucket must be deletable with tofu destroy."
+  }
+}

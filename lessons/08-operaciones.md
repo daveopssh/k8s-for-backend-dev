@@ -1,6 +1,6 @@
 # 08 — Logs, shell y copiar
 
-[Índice del curso](../README.md). Sigue el cluster de la [parte 07](07-cronjobs.md), con los Jobs de prueba retirados y Deployment `demo`, Secret y Service conservados, contexto `kind-backend`.
+[Índice del curso](../README.md). Sigue el cluster de la [parte 07](07-cronjobs.md), con los Jobs de prueba retirados y Deployment `demo`, Secret, ConfigMap `app-config` y Service conservados, contexto `kind-backend`.
 
 ```bash
 kubectl config current-context
@@ -17,7 +17,9 @@ kubectl logs -l app=demo --prefix --tail=10
 
 `--prefix` pone el nombre del Pod delante. Sin eso, las líneas de las dos copias se mezclan.
 
-Si el contenedor ya murió y quieres lo último que escribió: `kubectl logs <pod> --previous`.
+Si el contenedor muere y se reinicia, `kubectl get pods` muestra un `RESTARTS` que sube y `kubectl describe pod` un evento `Warning` `BackOff` (`Back-off restarting failed container...`). El STATUS puede decir `Error`, `OOMKilled` o `CrashLoopBackOff` según el momento y la versión de Kubernetes. `CrashLoopBackOff` es una razón que muestra kubectl, no una fase del Pod.
+
+Mientras el contenedor espera para reiniciar, `kubectl logs <pod>` muestra la ejecución que acaba de morir. Cuando ya arrancó otra vez, `kubectl logs <pod> --previous` muestra la anterior. Si `--previous` responde `unable to retrieve container logs`, usa `logs` sin `--previous`. Lo practicas en la [parte 08b](08b-troubleshooting.md).
 
 ## Shell
 
@@ -78,4 +80,4 @@ Devuélveme solo el bloque env completo y el comando kubectl para aplicarlo.
 4. Si tienes un túnel abierto, ciérralo. Abre uno nuevo con `kubectl port-forward svc/demo 18080:80` y, en otra terminal, ejecuta `curl -s localhost:18080`. Tiene que traer `"release": "mi-nombre"` y `"token_set": true`.
 5. `kubectl logs -l app=demo --tail=20` no debe contener el token.
 
-Cierra el port-forward y conserva `kind-backend`. En la [parte 09](09-diseno-backend.md) lo usarás para desplegar una versión nueva de la API. El borrado del cluster queda para el final de esa parte.
+Cierra el port-forward y conserva `kind-backend`. En la [parte 08b](08b-troubleshooting.md) rompes cosas a propósito, en un namespace aparte, para aprender a diagnosticarlas. El borrado del cluster queda para el final de la [parte 09](09-diseno-backend.md).
