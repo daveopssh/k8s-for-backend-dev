@@ -24,7 +24,8 @@ Si ya empaquetas tu backend con Docker, este curso te enseña a leer sus manifie
 | [07 · Workers, Jobs y CronJobs](lessons/07-cronjobs.md) | Ejecutar una tarea manual y otra programada que llama a la API dentro del cluster. |
 | [08 · Operaciones](lessons/08-operaciones.md) | Revisar logs, abrir una shell, copiar archivos y resolver un ejercicio de configuración. |
 | [08b · Diagnosticar una app rota](lessons/08b-troubleshooting.md) | Romper siete cosas a propósito en un namespace aparte y leer cada síntoma: imagen, crash, readiness, OOM, Pending, Service y ConfigMap. |
-| [09 · Diseñar y desplegar un backend](lessons/09-diseno-backend.md) | Diseñar para Kubernetes y desplegar una versión nueva en kind. Extra: GitHub Actions, ECR y EKS. |
+| [09 · Diseñar y desplegar un backend](lessons/09-diseno-backend.md) | Diseñar para Kubernetes y desplegar una versión nueva en kind. |
+| [10 · CI/CD: de un commit a EKS](lessons/10-ci-cd.md) | Opcional. Probar cada PR, publicar la imagen en ECR y desplegarla en EKS con GitHub Actions, con dos roles y vuelta atrás automática. |
 
 ## Archivos del laboratorio
 
@@ -35,7 +36,7 @@ Si ya empaquetas tu backend con Docker, este curso te enseña a leer sus manifie
 
 ## Desplegar en EKS (opcional)
 
-Publica esta carpeta como raíz de tu propio repositorio de GitHub para que Actions encuentre [`.github/workflows/deploy-eks.yml`](.github/workflows/deploy-eks.yml). El workflow corre en los runners que da GitHub (`ubuntu-latest`) y no hace nada hasta que configures la variable `AWS_ROLE_ARN`. Usa una cuenta AWS de pruebas, OpenTofu 1.11.x, AWS CLI v2, `kubectl` 1.37 y `jq`. Ejecuta los comandos desde la raíz del curso, en Bash. EKS, el nodo y la NAT generan costos incluso sin tráfico: borra el laboratorio al terminar.
+Publica esta carpeta como raíz de tu propio repositorio de GitHub para que Actions encuentre [`ci.yml`](.github/workflows/ci.yml) (pruebas en cada PR) y [`deploy-eks.yml`](.github/workflows/deploy-eks.yml) (publica y despliega al hacer merge). Los workflows corren en los runners que da GitHub (`ubuntu-latest`); el de despliegue no hace nada hasta que configures las variables `AWS_PUSH_ROLE_ARN` y `AWS_DEPLOY_ROLE_ARN`. La [lección 10](lessons/10-ci-cd.md) explica el pipeline. Usa una cuenta AWS de pruebas, OpenTofu 1.11.x, AWS CLI v2, `kubectl` 1.37 y `jq`. Ejecuta los comandos desde la raíz del curso, en Bash. EKS, el nodo y la NAT generan costos incluso sin tráfico: borra el laboratorio al terminar.
 
 ### 1. Crear la infraestructura
 
@@ -69,7 +70,7 @@ Conserva el estado local de OpenTofu para poder desmontar el laboratorio. No lo 
 
 ### 2. Preparar el namespace y el Service
 
-Usa el mismo rol de AWS que creó el cluster. [`infra/k8s/bootstrap.yaml`](infra/k8s/bootstrap.yaml) es la parte de plataforma: crea el namespace y da al rol de Actions acceso solo a los Deployments de ese namespace. Los manifiestos de la API viven con su código, en [`app/k8s/`](app/k8s/): el ServiceAccount `demo` con el que corre y su `Service`, que es `ClusterIP` y no crea un balanceador ni expone la API a Internet. El Deployment lo aplica el workflow.
+Usa el mismo rol de AWS que creó el cluster. [`infra/k8s/bootstrap.yaml`](infra/k8s/bootstrap.yaml) es la parte de plataforma: crea el namespace y da al rol de despliegue de Actions acceso solo a los Deployments de ese namespace (y lectura de sus ReplicaSets, para poder volver atrás). Los manifiestos de la API viven con su código, en [`app/k8s/`](app/k8s/): el ServiceAccount `demo` con el que corre y su `Service`, que es `ClusterIP` y no crea un balanceador ni expone la API a Internet. El Deployment lo aplica el workflow.
 
 ```bash
 SETTINGS=$(tofu -chdir=infra output -json github_actions)
@@ -86,9 +87,9 @@ kubectl --context eks-backend-demo apply -f app/k8s/serviceaccount.yaml -f app/k
 
 El workflow usa `ubuntu-latest`, que ya trae AWS CLI, Docker con Buildx y `jq`; instala `kubectl` 1.37 en cada ejecución para que coincida con el cluster.
 
-En **Settings → Secrets and variables → Actions → Variables**, copia `AWS_REGION`, `EKS_CLUSTER`, `ECR_IMAGE` y, al final, `AWS_ROLE_ARN` de `tofu -chdir=infra output -json github_actions`. No necesitas access keys. En **Actions → Deploy demo to EKS**, pulsa **Run workflow** en la rama por defecto. Los siguientes cambios de la app o de su Deployment en esa rama se despliegan automáticamente.
+En **Settings → Secrets and variables → Actions → Variables**, copia `AWS_REGION`, `EKS_CLUSTER`, `ECR_IMAGE` y, al final, `AWS_PUSH_ROLE_ARN` y `AWS_DEPLOY_ROLE_ARN` de `tofu -chdir=infra output -json github_actions`. Son dos roles: el primero solo publica en ECR y el segundo solo despliega en el cluster. No necesitas access keys. En **Actions → Deploy demo to EKS**, pulsa **Run workflow** en la rama por defecto. Los siguientes cambios de la app o de su Deployment en esa rama se despliegan automáticamente.
 
-Actions construye y publica la imagen en ECR, aplica el Deployment por digest y espera a que la réplica esté lista. El nodo descarga la imagen con su propio rol. Cuando termine el workflow, abre el túnel en una terminal:
+Actions prueba el cambio, publica la imagen en ECR, aplica el Deployment por digest, espera a que la réplica esté lista y comprueba que la API responde con el SHA del commit. Si algo falla, vuelve a la revisión anterior. El nodo descarga la imagen con su propio rol. Cuando termine el workflow, abre el túnel en una terminal:
 
 ```bash
 kubectl --context eks-backend-demo -n backend port-forward svc/demo 18080:80
@@ -130,7 +131,7 @@ El ARN es `assumed-role/backend-dev-curso-demo-api/...`, y el Pod escribe y list
 
 ### 5. Volver a la versión anterior
 
-Hay dos formas de revertir la imagen en el cluster. Cierra el túnel antes de cualquiera de las dos.
+Si un despliegue no llega a Ready o la API no responde con el SHA esperado, el workflow ya ejecuta `rollout undo` por ti (lección 10). Estas son las dos formas de hacerlo a mano. Cierra el túnel antes de cualquiera de las dos.
 
 **Con `rollout undo`.** El Deployment guarda sus revisiones anteriores. `undo` vuelve a la anterior sin que tengas que saber qué imagen era:
 
@@ -178,4 +179,4 @@ El plan de borrado incluye EKS, el grupo de nodos, la VPC y su NAT, los roles de
 | Gateway API | [Migrar desde Ingress](https://gateway-api.sigs.k8s.io/guides/getting-started/migrating-from-ingress/) · [Repartir tráfico](https://gateway-api.sigs.k8s.io/guides/user-guides/traffic-splitting/) · [CRDs usadas en el laboratorio](https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml) · [Compatibilidad de NGINX Gateway Fabric](https://docs.nginx.com/nginx-gateway-fabric/overview/technical-specifications/) · [Instalar NGINX Gateway Fabric con Helm](https://docs.nginx.com/nginx-gateway-fabric/install/helm/) · [Instalar Helm](https://helm.sh/docs/intro/install/) |
 | Diagnóstico | [Depurar Pods](https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/) · [Depurar Pods en ejecución](https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/) · [Razón de un fallo de Pod](https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/) · [Depurar Services](https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/) · [Contenedores efímeros](https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/) |
 | Tareas y operaciones | [Jobs](https://kubernetes.io/docs/concepts/workloads/controllers/job/) · [Cuándo crea Jobs un CronJob](https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/#job-creation) · [Referencia de kubectl](https://kubernetes.io/docs/reference/kubectl/) · [OpenTelemetry](https://opentelemetry.io/docs/what-is-opentelemetry/) |
-| CI/CD opcional en AWS | [OpenTofu](https://opentofu.org/docs/) · [Módulo EKS](https://registry.terraform.io/modules/terraform-aws-modules/eks/aws/latest) · [EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html) · [OIDC de GitHub Actions en AWS](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws) · [Permisos de publicación en ECR](https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-push-iam.html) · [Descargar imágenes de ECR desde EKS](https://docs.aws.amazon.com/AmazonECR/latest/userguide/ECR_on_EKS.html) · [Entradas de acceso en EKS](https://docs.aws.amazon.com/eks/latest/userguide/creating-access-entries.html) |
+| CI/CD opcional en AWS | [Reutilizar workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows) · [kubeconform](https://github.com/yannh/kubeconform) · [Estrategia de rollout y `progressDeadlineSeconds`](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#progress-deadline-seconds) · [OpenTofu](https://opentofu.org/docs/) · [Módulo EKS](https://registry.terraform.io/modules/terraform-aws-modules/eks/aws/latest) · [EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html) · [OIDC de GitHub Actions en AWS](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws) · [Permisos de publicación en ECR](https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-push-iam.html) · [Descargar imágenes de ECR desde EKS](https://docs.aws.amazon.com/AmazonECR/latest/userguide/ECR_on_EKS.html) · [Entradas de acceso en EKS](https://docs.aws.amazon.com/eks/latest/userguide/creating-access-entries.html) |

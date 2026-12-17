@@ -1,0 +1,76 @@
+name: CI
+
+# Responde una pregunta: ¿es seguro mergear este cambio?
+# No usa AWS: sin id-token ni roles, un PR (incluso de un fork) no toca la cuenta.
+on:
+  pull_request:
+    paths:
+      - app/**
+      - infra/k8s/**
+      - .github/workflows/ci.yml
+  workflow_dispatch:
+  # deploy-eks.yml lo reutiliza: lo que bloquea un PR también bloquea un deploy.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12" # la misma que el Dockerfile
+
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      # Sin --push: comprueba que la imagen se construye, no la publica.
+      - name: Build image (no push)
+        run: docker buildx build --platform linux/amd64 --build-arg "APP_VERSION=$GITHUB_SHA" --tag demo-api:ci app
+
+  manifests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      KUBECONFORM_VERSION: v0.8.0
+      KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Install kubeconform
+        run: |
+          url="https://github.com/yannh/kubeconform/releases/download/$KUBECONFORM_VERSION/kubeconform-linux-amd64.tar.gz"
+          curl -fsSLo "$RUNNER_TEMP/kubeconform.tgz" "$url"
+          echo "$KUBECONFORM_SHA256  $RUNNER_TEMP/kubeconform.tgz" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/kubeconform.tgz" -C "$RUNNER_TEMP/bin" kubeconform
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      # Valida contra el esquema de la versión del cluster (EKS 1.37).
+      - name: Validate manifests
+        run: kubeconform -strict -summary -kubernetes-version 1.37.4 app/k8s infra/k8s

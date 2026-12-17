@@ -1,32 +1,45 @@
 name: Deploy demo to EKS
 
+# CI ya corrió en el PR. Aquí se repite (por si alguien hizo push directo) y,
+# si pasa, se publica la imagen y se despliega: ci → build-push → deploy.
 on:
   push:
+    branches: [master, main]
     paths:
       - app/**
       - .github/workflows/deploy-eks.yml
+      - .github/workflows/ci.yml
   workflow_dispatch:
 
+# Los despliegues se encolan, no se cancelan a medias.
+concurrency:
+  group: eks-backend
+  cancel-in-progress: false
+
+# Solo despliega desde la rama por defecto y cuando el laboratorio está configurado:
+# sin las dos variables de rol, todos los jobs se saltan.
 jobs:
-  deploy:
-    if: >-
-      github.ref_type == 'branch' &&
-      github.ref_name == github.event.repository.default_branch && vars.AWS_ROLE_ARN != ''
-    concurrency:
-      group: eks-backend
-      cancel-in-progress: true
+  ci:
+    if: ${{ github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch && vars.AWS_PUSH_ROLE_ARN != '' && vars.AWS_DEPLOY_ROLE_ARN != '' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  # Rol 1: solo puede publicar en ECR. No llega al cluster.
+  build-push:
+    needs: ci
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write
     defaults:
       run:
         shell: bash
+    outputs:
+      image: ${{ steps.publish.outputs.image }}
     env:
       ECR_IMAGE: ${{ vars.ECR_IMAGE }}
-      EKS_CLUSTER: ${{ vars.EKS_CLUSTER }}
-
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -35,18 +48,8 @@ jobs:
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
           aws-region: ${{ vars.AWS_REGION }}
-          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-to-assume: ${{ vars.AWS_PUSH_ROLE_ARN }}
           unset-current-credentials: true
-
-      - name: Install kubectl 1.37
-        run: |
-          version=$(curl -fsSL https://dl.k8s.io/release/stable-1.37.txt)
-          url="https://dl.k8s.io/release/$version/bin/linux/amd64/kubectl"
-          mkdir -p "$RUNNER_TEMP/bin"
-          curl -fsSLo "$RUNNER_TEMP/bin/kubectl" "$url"
-          echo "$(curl -fsSL "$url.sha256")  $RUNNER_TEMP/bin/kubectl" | sha256sum --check
-          chmod +x "$RUNNER_TEMP/bin/kubectl"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Build and publish to ECR
         id: publish
@@ -65,17 +68,84 @@ jobs:
           digest=$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' \
             "$RUNNER_TEMP/build-metadata.json")
           echo "image=$ECR_IMAGE@$digest" >> "$GITHUB_OUTPUT"
+          echo "Published $ECR_IMAGE@$digest" >> "$GITHUB_STEP_SUMMARY"
+
+  # Rol 2: solo puede hablar con el cluster, y RBAC lo limita al namespace backend.
+  deploy:
+    needs: build-push
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      EKS_CLUSTER: ${{ vars.EKS_CLUSTER }}
+      IMAGE: ${{ needs.build-push.outputs.image }}
+      CTX: eks-backend-demo
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          aws-region: ${{ vars.AWS_REGION }}
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          unset-current-credentials: true
+
+      - name: Install kubectl 1.37
+        run: |
+          version=$(curl -fsSL https://dl.k8s.io/release/stable-1.37.txt)
+          url="https://dl.k8s.io/release/$version/bin/linux/amd64/kubectl"
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSLo "$RUNNER_TEMP/bin/kubectl" "$url"
+          echo "$(curl -fsSL "$url.sha256")  $RUNNER_TEMP/bin/kubectl" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/bin/kubectl"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Deploy image to EKS
-        env:
-          IMAGE: ${{ steps.publish.outputs.image }}
         run: |
           kube_dir=$(mktemp -d "$RUNNER_TEMP/kube.XXXXXX")
           trap 'rm -f "$KUBECONFIG"; rmdir "$kube_dir"' EXIT
           export KUBECONFIG="$kube_dir/config"
           aws eks update-kubeconfig --name "${EKS_CLUSTER:?set EKS_CLUSTER}" \
-            --alias eks-backend-demo --kubeconfig "$KUBECONFIG"
-          kubectl set image --local -f app/k8s/deployment.yaml "app=$IMAGE" -o yaml |
-            kubectl --context eks-backend-demo -n backend apply -f -
-          kubectl --context eks-backend-demo -n backend rollout status deploy/demo --timeout=10m
+            --alias "$CTX" --kubeconfig "$KUBECONFIG"
+          kc() { kubectl --context "$CTX" -n backend "$@"; }
+
+          # Si algo falla, vuelve a la revisión anterior del Deployment y marca el job como fallido.
+          rollback() {
+            echo "::error::$1; rolling back"
+            if kc rollout undo deploy/demo; then
+              kc rollout status deploy/demo --timeout=5m || true
+            else
+              echo "No previous revision to roll back to (first deploy?)"
+            fi
+            exit 1
+          }
+
+          # Llama al Service por el API server: no necesita port-forward ni acceso a los Pods.
+          probe() { kc get --raw "/api/v1/namespaces/backend/services/demo:80/proxy/$1"; }
+
+          kubectl set image --local -f app/k8s/deployment.yaml "app=$IMAGE" -o yaml | kc apply -f -
+          kc rollout status deploy/demo --timeout=10m || rollback "rollout did not become ready"
+
+          # Qué corre de verdad: la imagen del Deployment y la versión que responde la API.
+          live=$(kc get deploy/demo -o jsonpath='{.spec.template.spec.containers[?(@.name=="app")].image}')
+          [[ "$live" == "$IMAGE" ]] || rollback "Deployment runs $live, expected $IMAGE"
+
+          ok=0
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            if probe health >/dev/null 2>&1 && [[ "$(probe '' | jq -er .version)" == "$GITHUB_SHA" ]]; then
+              ok=1
+              break
+            fi
+            echo "Smoke check attempt $attempt failed; retrying"
+            sleep 3
+          done
+          [[ "$ok" == 1 ]] || rollback "smoke check failed: /health or version != $GITHUB_SHA"
+
           echo "Deployed $IMAGE"
+          echo "Deployed $IMAGE (version $GITHUB_SHA)" >> "$GITHUB_STEP_SUMMARY"
