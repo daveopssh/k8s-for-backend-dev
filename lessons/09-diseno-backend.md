@@ -1,6 +1,6 @@
 # 09 — Diseñar y desplegar un backend en Kubernetes
 
-[Índice del curso](../README.md). Sigue a [08b — Diagnosticar una app rota](08b-troubleshooting.md), con el namespace `diagnostico` ya borrado y `demo` intacto en `default`. Al final desplegarás una versión nueva de la misma API: primero en kind y, opcionalmente, con GitHub Actions, ECR y EKS.
+[Índice del curso](../README.md). Sigue a [08b — Diagnosticar una app rota](08b-troubleshooting.md), con el namespace `diagnostico` ya borrado y `demo` intacto en `default`. Al final desplegarás una versión nueva de la misma API: en kind. La lección siguiente lo automatiza con GitHub Actions, ECR y EKS.
 
 ## 1. Cómo organizar los manifiestos
 
@@ -17,7 +17,7 @@ orders/
 
 El `Deployment` dice qué imagen corre y cómo arranca. El `Service` le da un nombre estable dentro del cluster. Si plataforma ya mantiene un Gateway compartido, tu repo puede incluir el `HTTPRoute` de tu API sin hacerse dueño del Gateway. Es la separación que vimos en la [parte 06](06-ingress-gateway.md).
 
-El extra de EKS de este curso sigue esta forma: [`app/`](../app/) tiene `server.py`, el `Dockerfile` y [`k8s/`](../app/k8s/) con el Deployment, el Service y el ServiceAccount de la API. Lo que es de plataforma (la infraestructura, el namespace y los permisos de CI) vive aparte, en [`infra/`](../infra/).
+La [lección 10](10-ci-cd.md) sigue esta forma: [`app/`](../app/) tiene `server.py`, el `Dockerfile` y [`k8s/`](../app/k8s/) con el Deployment, el Service y el ServiceAccount de la API. Lo que es de plataforma (la infraestructura, el namespace y los permisos de CI) vive aparte, en [`infra/`](../infra/).
 
 Sube a Git los manifiestos y las referencias a Secrets, no los valores sensibles. Empieza con YAML plano. No necesitas un chart propio para desplegar dos archivos. Para el laboratorio usaremos [`deployment-05.yaml`](../manifests/deployment-05.yaml), su [`configmap-app.yaml`](../manifests/configmap-app.yaml) y [`service.yaml`](../manifests/service.yaml).
 
@@ -103,7 +103,7 @@ No con una access key en un Secret. Esa clave no caduca, hay que rotarla a mano 
 | ServiceAccount y `serviceAccountName` en el Deployment | Kubernetes, en el repo de la app | Equipo del backend |
 | SDK de AWS con la cadena de credenciales por defecto | Tu código | Equipo del backend |
 
-El laboratorio de EKS de este curso lo usa de verdad. [`infra/pod-identity.tf`](../infra/pod-identity.tf) crea un bucket de prueba, el rol `backend-dev-curso-demo-api` y su asociación con el ServiceAccount `backend/demo`, definido en [`app/k8s/serviceaccount.yaml`](../app/k8s/serviceaccount.yaml) y usado por [`app/k8s/deployment.yaml`](../app/k8s/deployment.yaml). Lo compruebas en el paso [Comprobar Pod Identity](../README.md#4-comprobar-pod-identity) del README. El plugin de red usa el mismo mecanismo: en [`infra/iam.tf`](../infra/iam.tf), el rol `vpc_cni` se asocia al ServiceAccount `aws-node`. Detalles en [Cómo funciona EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-how-it-works.html).
+El laboratorio de EKS de este curso lo usa de verdad. [`infra/pod-identity.tf`](../infra/pod-identity.tf) crea un bucket de prueba, el rol `backend-dev-curso-demo-api` y su asociación con el ServiceAccount `backend/demo`, definido en [`app/k8s/serviceaccount.yaml`](../app/k8s/serviceaccount.yaml) y usado por [`app/k8s/deployment.yaml`](../app/k8s/deployment.yaml). Lo compruebas en el paso [Comprobar Pod Identity](../README.md#4-comprobar-pod-identity) del README, después de montar el laboratorio de la [lección 10](10-ci-cd.md). El plugin de red usa el mismo mecanismo: en [`infra/iam.tf`](../infra/iam.tf), el rol `vpc_cni` se asocia al ServiceAccount `aws-node`. Detalles en [Cómo funciona EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-how-it-works.html).
 
 ### El rol y la asociación, en OpenTofu
 
@@ -259,13 +259,9 @@ Repite el curl: ahora debe devolver `"version": "1.2"`, `"message": "hola desde 
 
 `set image --local` no toca el cluster: toma el YAML guardado y escribe una copia con la imagen de este release. `apply` despliega esa copia. No apliques el archivo base sin renderizar si quieres conservar la `1.2`: el archivo sigue apuntando a `1.0`. CI hará lo mismo, pero la imagen vendrá de un registry.
 
-### Opcional: GitHub Actions → ECR → EKS
+### Siguiente: que lo haga un pipeline
 
-Sigue [Desplegar en EKS](../README.md#desplegar-en-eks-opcional) para crear el cluster de prueba con OpenTofu, configurar el workflow y probar la API con `kubectl port-forward` y un `Service` de tipo `ClusterIP`, sin balanceador público.
-
-Después del primer deploy, haz un cambio visible en `app/server.py` y súbelo a la rama por defecto. **Actions obtiene credenciales temporales, publica la imagen en ECR y le dice a EKS qué desplegar; los nodos la descargan.** El digest `@sha256:…` fija la imagen y la respuesta de `/` indica el SHA del commit que está en ejecución.
-
-El README muestra dos formas de volver a la versión anterior: `kubectl rollout undo`, que no necesita saber qué imagen era, y `kubectl set image` con la referencia exacta por digest que imprimió el workflow. Prueba las dos. Ninguna cambia Git: revierte también el commit si el cambio no debe volver. Al terminar, borra los recursos de AWS como indica el README: dejar de usar el workflow no detiene los costos.
+Lo que hiciste a mano (probar, construir, publicar la imagen y aplicarla desde el YAML guardado) es lo que automatiza la [lección 10](10-ci-cd.md) con GitHub Actions, ECR y EKS. Es opcional: necesita una cuenta de AWS y genera costos.
 
 ### Cerrar el laboratorio local
 

@@ -12,6 +12,16 @@ rules:
   - apiGroups: ["apps"]
     resources: ["deployments"]
     verbs: ["get", "list", "watch", "create", "patch"]
+  # rollout undo lee los ReplicaSets para encontrar la revisión anterior.
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list", "watch"]
+  # La comprobación posterior al deploy llama al Service por el API server
+  # (sin port-forward ni acceso a los Pods), y solo al Service demo.
+  - apiGroups: [""]
+    resources: ["services/proxy"]
+    resourceNames: ["demo"]
+    verbs: ["get"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

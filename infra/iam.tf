@@ -41,9 +41,11 @@ data "aws_iam_openid_connect_provider" "github" {
   url = "https://${local.github_oidc_host}"
 }
 
-resource "aws_iam_role" "github" {
-  name = "${local.name}-github"
-  assume_role_policy = jsonencode({
+# Dos roles de GitHub Actions, con la misma confianza (este repo, esta rama) y
+# permisos distintos. Quien publica la imagen no toca el cluster, y quien
+# despliega no puede publicar imágenes: si uno se compromete, el otro sigue limpio.
+locals {
+  github_trust_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
       Effect = "Allow"
@@ -61,17 +63,18 @@ resource "aws_iam_role" "github" {
   })
 }
 
-resource "aws_iam_role_policy" "github" {
-  name = "deploy-demo-image"
-  role = aws_iam_role.github.name
+# CI: publica la imagen en ECR. Sin acceso a EKS.
+resource "aws_iam_role" "github_push" {
+  name               = "${local.name}-github-push"
+  assume_role_policy = local.github_trust_policy
+}
+
+resource "aws_iam_role_policy" "github_push" {
+  name = "push-demo-image"
+  role = aws_iam_role.github_push.name
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
-      {
-        Effect   = "Allow"
-        Action   = "eks:DescribeCluster"
-        Resource = module.eks.cluster_arn
-      },
       {
         Effect   = "Allow"
         Action   = "ecr:GetAuthorizationToken"
@@ -90,5 +93,25 @@ resource "aws_iam_role_policy" "github" {
         Resource = aws_ecr_repository.demo.arn
       },
     ]
+  })
+}
+
+# CD: despliega en EKS. Sin acceso a ECR. Lo que puede hacer dentro del cluster
+# lo decide RBAC (infra/k8s/bootstrap.yaml), no IAM.
+resource "aws_iam_role" "github_deploy" {
+  name               = "${local.name}-github-deploy"
+  assume_role_policy = local.github_trust_policy
+}
+
+resource "aws_iam_role_policy" "github_deploy" {
+  name = "deploy-demo"
+  role = aws_iam_role.github_deploy.name
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "eks:DescribeCluster"
+      Resource = module.eks.cluster_arn
+    }]
   })
 }

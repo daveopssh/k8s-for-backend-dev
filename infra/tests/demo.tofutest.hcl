@@ -69,6 +69,7 @@ run "demo_access_is_scoped" {
   assert {
     condition = (
       toset(module.eks.access_entries["github"].kubernetes_groups) == toset(["backend-dev-curso-deployers"]) &&
+      module.eks.access_entries["github"].principal_arn == aws_iam_role.github_deploy.arn &&
       toset(keys(module.eks.access_policy_associations)) == toset(["cluster_creator_admin"])
     )
     error_message = "GitHub must use the namespace RBAC group and not receive an EKS access policy."
@@ -80,11 +81,21 @@ run "demo_access_is_scoped" {
   }
 
   assert {
+    condition = alltrue([
+      for role in [aws_iam_role.github_push, aws_iam_role.github_deploy] : (
+        jsondecode(role.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:aud"] == "sts.amazonaws.com" &&
+        jsondecode(role.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:owner@123/course@456:ref:refs/heads/main"
+      )
+    ])
+    error_message = "OIDC trust must match the exact repository, branch and AWS audience, for both roles."
+  }
+
+  assert {
     condition = (
-      jsondecode(aws_iam_role.github.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:aud"] == "sts.amazonaws.com" &&
-      jsondecode(aws_iam_role.github.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:owner@123/course@456:ref:refs/heads/main"
+      alltrue([for s in jsondecode(aws_iam_role_policy.github_push.policy).Statement : alltrue([for a in flatten([s.Action]) : startswith(a, "ecr:")])]) &&
+      alltrue([for s in jsondecode(aws_iam_role_policy.github_deploy.policy).Statement : alltrue([for a in flatten([s.Action]) : startswith(a, "eks:")])])
     )
-    error_message = "OIDC trust must match the exact repository, branch and AWS audience."
+    error_message = "The push role must only have ECR actions and the deploy role only EKS actions."
   }
 }
 

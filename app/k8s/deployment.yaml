@@ -5,6 +5,9 @@ metadata:
   namespace: backend
 spec:
   replicas: 1
+  # Una versión que no llega a Ready falla el rollout a los 2 minutos (no a los 10),
+  # y el pipeline vuelve a la revisión anterior.
+  progressDeadlineSeconds: 120
   selector:
     matchLabels:
       app: demo

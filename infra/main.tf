@@ -68,7 +68,7 @@ module "eks" {
 
   access_entries = {
     github = {
-      principal_arn     = aws_iam_role.github.arn
+      principal_arn     = aws_iam_role.github_deploy.arn
       kubernetes_groups = [local.deploy_group]
     }
   }
@@ -91,9 +91,10 @@ resource "aws_ecr_repository" "demo" {
 output "github_actions" {
   description = "Variables no secretas del repositorio de GitHub."
   value = {
-    AWS_REGION   = var.aws_region
-    AWS_ROLE_ARN = aws_iam_role.github.arn
-    EKS_CLUSTER  = module.eks.cluster_name
-    ECR_IMAGE    = aws_ecr_repository.demo.repository_url
+    AWS_REGION          = var.aws_region
+    AWS_PUSH_ROLE_ARN   = aws_iam_role.github_push.arn
+    AWS_DEPLOY_ROLE_ARN = aws_iam_role.github_deploy.arn
+    EKS_CLUSTER         = module.eks.cluster_name
+    ECR_IMAGE           = aws_ecr_repository.demo.repository_url
   }
 }
