@@ -26,13 +26,14 @@ Si ya empaquetas tu backend con Docker, este curso te enseña a leer sus manifie
 | [08b · Diagnosticar una app rota](lessons/08b-troubleshooting.md) | Romper siete cosas a propósito en un namespace aparte y leer cada síntoma: imagen, crash, readiness, OOM, Pending, Service y ConfigMap. |
 | [09 · Diseñar y desplegar un backend](lessons/09-diseno-backend.md) | Diseñar para Kubernetes y desplegar una versión nueva en kind. |
 | [10 · CI/CD: de un commit a EKS](lessons/10-ci-cd.md) | Opcional. Probar cada PR, publicar la imagen en ECR y desplegarla en EKS con GitHub Actions, con dos roles y vuelta atrás automática. |
+| [11 · Monitorear un backend](lessons/11-monitoreo.md) | Opcional, sobre el mismo EKS. Exponer `/metrics`, instalar Prometheus, Alertmanager y Grafana, leer RED y hacer saltar una alerta. |
 
 ## Archivos del laboratorio
 
-- [`app/`](app/): la API, su Dockerfile y, en [`app/k8s/`](app/k8s/), los manifiestos con los que corre en EKS. Es la forma que recomienda la lección 09: el código y sus manifiestos, juntos.
+- [`app/`](app/): la API, sus pruebas, su Dockerfile y, en [`app/k8s/`](app/k8s/), los manifiestos con los que corre en EKS (incluido el monitoreo en `monitoring/`). Es la forma que recomienda la lección 09: el código y sus manifiestos, juntos.
 - [`kind.yaml`](kind.yaml): configuración del cluster local de un nodo.
 - [`manifests/`](manifests/): empieza con `pod.yaml`; usa `deployment-01.yaml`, `deployment-02.yaml` y `deployment-03.yaml` en el orden de la lección 04, `deployment-04.yaml` (requests y limits) en la 04b y `deployment-05.yaml` con `configmap-app.yaml` en la 05b. Incluye también el Service, el Gateway y las rutas, el CronJob, el proxy nginx con su [`nginx/nginx.conf`](manifests/nginx/nginx.conf) y los siete escenarios rotos de [`troubleshooting/`](manifests/troubleshooting/). Aplica solo los archivos que indica cada lección, no todo el directorio de una vez: los de `troubleshooting/` están rotos a propósito y van solo al namespace `diagnostico`.
-- [`infra/`](infra/): la parte de plataforma del extra de EKS: OpenTofu y [`k8s/bootstrap.yaml`](infra/k8s/bootstrap.yaml) (namespace y permisos de CI). El laboratorio local no requiere una cuenta de AWS.
+- [`infra/`](infra/): la parte de plataforma de las lecciones 10 y 11 (EKS): OpenTofu, [`k8s/bootstrap.yaml`](infra/k8s/bootstrap.yaml) (namespace y permisos de CI) y los valores de Helm del monitoreo en [`monitoring/`](infra/monitoring/). El laboratorio local no requiere una cuenta de AWS.
 
 ## Desplegar en EKS (opcional)
 
@@ -156,7 +157,7 @@ Las dos cambian el cluster, no Git: el siguiente push vuelve a desplegar lo que 
 
 ### 6. Borrar el laboratorio
 
-Deshabilita el workflow, cancela las ejecuciones pendientes y cierra el túnel.
+Deshabilita el workflow, cancela las ejecuciones pendientes y cierra los túneles. Si hiciste la [lección 11](lessons/11-monitoreo.md), desinstala antes la pila de monitoreo (el final de esa lección tiene los comandos).
 
 ```bash
 tofu -chdir=infra plan -destroy -out=borrar.tfplan

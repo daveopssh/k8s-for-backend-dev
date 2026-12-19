@@ -1,0 +1,15 @@
+# Le dice a Prometheus qué Service raspar. Vive con la app: el equipo del backend
+# decide qué se mide de su servicio; plataforma instala Prometheus.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: demo
+  namespace: backend
+spec:
+  selector:
+    matchLabels:
+      app: demo
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s

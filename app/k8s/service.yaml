@@ -3,10 +3,13 @@ kind: Service
 metadata:
   name: demo
   namespace: backend
+  labels:
+    app: demo # el ServiceMonitor selecciona Services por sus propias labels
 spec:
   type: ClusterIP
   selector:
     app: demo
   ports:
-    - port: 80
+    - name: http # el ServiceMonitor selecciona el puerto por nombre
+      port: 80
       targetPort: 8080

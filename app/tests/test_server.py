@@ -19,6 +19,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import server  # noqa: E402
 
 
+def get_text(url):
+    """GET que devuelve (status, content-type, texto)."""
+    with urllib.request.urlopen(url, timeout=5) as resp:
+        return resp.status, resp.headers["Content-Type"], resp.read().decode()
+
+
+def sample(text, name, **labels):
+    """Valor de una muestra del formato de Prometheus, o None si no existe."""
+    wanted = {f'{k}="{v}"' for k, v in labels.items()}
+    for line in text.splitlines():
+        if line.startswith(name + "{") and wanted <= set(line[line.index("{") + 1 : line.rindex("}")].split(",")):
+            return float(line.rsplit(" ", 1)[1])
+    return None
+
+
 def get(url):
     """GET que devuelve (status, json) tanto en 2xx como en 4xx."""
     try:
@@ -93,6 +108,44 @@ class ApiTest(unittest.TestCase):
         status, body = get(f"{self.base}/burn?seconds=1")
         self.assertEqual(status, 200)
         self.assertEqual(body["burned"], 1)
+
+    def test_fail_returns_500(self):
+        status, body = get(f"{self.base}/fail")
+        self.assertEqual(status, 500)
+        self.assertIn("error", body)
+
+    def test_metrics_format_and_counters(self):
+        def total(path, status):
+            _, _, text = get_text(f"{self.base}/metrics")
+            return sample(text, "http_requests_total", path=path, status=status) or 0
+
+        before_ok, before_fail = total("/", "200"), total("/fail", "500")
+        get(f"{self.base}/")
+        get(f"{self.base}/fail")
+        status, content_type, text = get_text(f"{self.base}/metrics")
+        self.assertEqual(status, 200)
+        self.assertTrue(content_type.startswith("text/plain"))
+        self.assertEqual(sample(text, "http_requests_total", path="/", status="200"), before_ok + 1)
+        self.assertEqual(sample(text, "http_requests_total", path="/fail", status="500"), before_fail + 1)
+        self.assertIn("# TYPE http_request_duration_seconds histogram", text)
+        self.assertIsNotNone(sample(text, "http_request_duration_seconds_bucket", path="/", le="+Inf"))
+        self.assertIsNotNone(sample(text, "http_request_duration_seconds_count", path="/"))
+
+    def test_metrics_groups_unknown_paths(self):
+        # Cardinalidad acotada: rutas inventadas no crean series nuevas.
+        get(f"{self.base}/ruta-inventada-1")
+        get(f"{self.base}/ruta-inventada-2")
+        _, _, text = get_text(f"{self.base}/metrics")
+        self.assertNotIn("ruta-inventada", text)
+        self.assertGreaterEqual(sample(text, "http_requests_total", path="other", status="404"), 2)
+
+    def test_metrics_exposes_version_but_never_the_token(self):
+        secret = "s3cr3t-token-value"
+        with mock.patch.object(server, "TOKEN", secret), mock.patch.object(server, "VERSION", "abc123"):
+            get(f"{self.base}/")
+            _, _, text = get_text(f"{self.base}/metrics")
+        self.assertIn('app_info{version="abc123"} 1', text)
+        self.assertNotIn(secret, text)
 
 
 if __name__ == "__main__":

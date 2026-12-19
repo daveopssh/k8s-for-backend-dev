@@ -1,0 +1,37 @@
+# Alertas del servicio. Los umbrales y las ventanas son cortos para verlas
+# disparar en una demo; en producción usa ventanas más largas.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: demo
+  namespace: backend
+spec:
+  groups:
+    - name: demo
+      rules:
+        - alert: DemoHighErrorRatio
+          # Más del 5% de las peticiones (sin contar los probes) devuelven 5xx.
+          expr: |
+            sum(rate(http_requests_total{job="demo", status=~"5..", path!="/health"}[1m]))
+              /
+            sum(rate(http_requests_total{job="demo", path!="/health"}[1m])) > 0.05
+          for: 1m
+          labels:
+            severity: page
+          annotations:
+            summary: "demo devuelve más de un 5% de errores 5xx"
+        - alert: DemoDown
+          # Prometheus no puede raspar ningún Pod de demo.
+          expr: sum(up{job="demo"}) == 0 or absent(up{job="demo"})
+          for: 1m
+          labels:
+            severity: page
+          annotations:
+            summary: "Prometheus no puede raspar a demo"
+        - alert: DemoContainerRestarting
+          # kube-state-metrics: el contenedor reinició (OOMKilled, crash...).
+          expr: increase(kube_pod_container_status_restarts_total{namespace="backend", container="app"}[10m]) > 0
+          labels:
+            severity: warn
+          annotations:
+            summary: "el contenedor de demo se reinició en los últimos 10 minutos"

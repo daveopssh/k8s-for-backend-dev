@@ -71,6 +71,12 @@ jobs:
           tar -xzf "$RUNNER_TEMP/kubeconform.tgz" -C "$RUNNER_TEMP/bin" kubeconform
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
-      # Valida contra el esquema de la versión del cluster (EKS 1.37).
+      # Valida contra el esquema de la versión del cluster (EKS 1.37). Los recursos
+      # de Prometheus (ServiceMonitor, PrometheusRule) no son de Kubernetes: sus
+      # esquemas salen del catálogo de CRDs de la comunidad.
       - name: Validate manifests
-        run: kubeconform -strict -summary -kubernetes-version 1.37.4 app/k8s infra/k8s
+        run: |
+          kubeconform -strict -summary -kubernetes-version 1.37.4 \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            app/k8s infra/k8s

@@ -83,7 +83,7 @@ POST /orders            2.0 s
 
 **OpenTelemetry (OTel)** permite generar y exportar trazas, métricas y logs. Empieza instrumentando HTTP entrante, clientes HTTP y acceso a la base de datos. Propaga el contexto de traza cuando pedidos llama a pagos y agrega el `trace_id` activo a tus logs para saltar del evento a la traza. Las métricas te dicen si esa latencia fue un caso aislado o está subiendo para todos.
 
-Usa un nombre de servicio estable y exporta al destino acordado con plataforma, normalmente un OTel Collector que reenvía a un backend de observabilidad. OTel no es el dashboard. No pongas secretos en atributos ni IDs de petición en labels de métricas. En esta parte leemos la traza de ejemplo; no instalamos un pipeline.
+Usa un nombre de servicio estable y exporta al destino acordado con plataforma, normalmente un OTel Collector que reenvía a un backend de observabilidad. OTel no es el dashboard. No pongas secretos en atributos ni IDs de petición en labels de métricas. En esta parte leemos la traza de ejemplo; no instalamos un pipeline de trazas. Las métricas sí las instalamos y medimos en la [lección 11](11-monitoreo.md).
 
 ## 7. En EKS: permisos de AWS con Pod Identity
 

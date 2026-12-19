@@ -105,6 +105,10 @@ Los rollbacks manuales (`rollout undo` y `set image` al digest anterior) siguen 
 - **Kustomize o Helm.** `set image --local` basta para dos archivos. Cuando haya valores distintos por entorno, el siguiente paso natural es Kustomize.
 - **Escaneo de imágenes y firma.** Existen (ECR puede escanear al subir); no los usamos.
 
+## Siguiente
+
+El pipeline sabe si el servicio *arrancó*, no cómo se comporta con tráfico real. La [lección 11](11-monitoreo.md) añade métricas, un dashboard y alertas sobre el mismo cluster.
+
 ## Cierre
 
 Borra el laboratorio como indica el README: dejar de usar el workflow no detiene los costos.

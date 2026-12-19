@@ -28,7 +28,8 @@ spec:
         - name: app
           image: example.invalid/demo-api:replace-me
           ports:
-            - containerPort: 8080
+            - name: http
+              containerPort: 8080
           env:
             - name: MESSAGE
               value: hola desde EKS
