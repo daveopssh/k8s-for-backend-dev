@@ -22,6 +22,7 @@ RELEASE = os.environ.get("RELEASE", "")
 KNOWN_PATHS = {"/", "/health", "/burn", "/fail"}
 BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30)
 
+
 class Metrics:
     def __init__(self):
         self._lock = threading.Lock()
