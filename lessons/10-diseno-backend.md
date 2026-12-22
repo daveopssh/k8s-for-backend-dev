@@ -85,6 +85,16 @@ POST /orders            2.0 s
 
 Usa un nombre de servicio estable y exporta al destino acordado con plataforma, normalmente un OTel Collector que reenvía a un backend de observabilidad. OTel no es el dashboard. No pongas secretos en atributos ni IDs de petición en labels de métricas. En esta parte leemos la traza de ejemplo; no instalamos un pipeline de trazas. Las métricas sí las instalamos y medimos en la [lección 12](12-monitoreo.md).
 
+Para ver cómo se ve en código, [`app/examples/otel_tracing.py`](../app/examples/otel_tracing.py) monta `orders` y `payments` en un solo proceso, sin cluster: configura el SDK, abre un span por petición, propaga el contexto en la cabecera `traceparent` y escribe el `trace_id` en cada log. No es parte de la API ni se despliega:
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install opentelemetry-sdk opentelemetry-exporter-otlp-proto-http
+python app/examples/otel_tracing.py
+```
+
+Los spans salen por la terminal: los cuatro comparten `trace_id`, y el `POST /charge` de `payments` tiene como padre (`parent_id`) la llamada que hizo `orders`. Las dos líneas de log llevan ese mismo `trace_id`. En un servicio real, las bibliotecas de instrumentación crean esos spans por ti; el ejemplo los escribe a mano para que se vea qué hacen.
+
 ## 7. En EKS: permisos de AWS con Pod Identity
 
 Tu backend `orders` guarda facturas en S3. En la laptop, el SDK de AWS usa tus credenciales. En EKS, ¿con qué credenciales llama a S3?

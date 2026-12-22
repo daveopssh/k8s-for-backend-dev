@@ -100,20 +100,22 @@ En <http://127.0.0.1:9090/targets> debe aparecer `serviceMonitor/backend/demo/0`
 
 ## 5. Genera tráfico y lee las métricas
 
-En otra terminal, abre un túnel a la API y genera tráfico mixto durante un par de minutos:
+En otra terminal, abre un túnel a la API y genera tráfico mixto durante unos dos minutos:
 
 ```bash
 kubectl --context eks-backend-demo -n backend port-forward svc/demo 8080:80
 ```
 
 ```bash
-for i in $(seq 1 300); do
+for i in $(seq 1 90); do
   curl -s http://127.0.0.1:8080/ >/dev/null
-  curl -s http://127.0.0.1:8080/fail >/dev/null
   curl -s "http://127.0.0.1:8080/burn?seconds=1" >/dev/null
+  if [ $((i % 20)) -eq 0 ]; then curl -s http://127.0.0.1:8080/fail >/dev/null; fi
   sleep 0.3
 done
 ```
+
+Un `/fail` cada 20 vueltas da alrededor de un 2% de errores: se ve en las consultas, pero queda por debajo del umbral de la alerta de la sección 7, que harás saltar a propósito más adelante.
 
 Ejecuta estas consultas en la pestaña **Graph** (dale 30 segundos para que haya datos). Todas usan `rate()` sobre una ventana de un minuto:
 
@@ -195,12 +197,13 @@ Haz un cambio visible en `app/server.py`, sube a la rama por defecto y espera a 
 
 ## 9. Qué es esto y qué no
 
-- **Es efímero.** Seis horas de datos y sin réplicas: sirve para aprender, no para sobrevivir a un reinicio. Producción usa almacenamiento persistente o un servicio gestionado, como Amazon Managed Prometheus con Amazon Managed Grafana, o Container Insights de CloudWatch. Cuestan dinero y los gestiona AWS; no los instalamos.
-- **Faltan logs y trazas.** Las métricas dicen *qué* y *cuánto*; las trazas de [OpenTelemetry](10-diseno-backend.md#6-opentelemetry-seguir-una-petición-entre-servicios) dicen *dónde*; los logs, *por qué*. Son tres señales complementarias. La búsqueda de logs centralizada tampoco la trae Kubernetes.
+- **Es efímero.** Seis horas de datos y sin réplicas: sirve para aprender, no para sobrevivir a un reinicio.
+- **En producción, este Prometheus suele solo recolectar.** Raspa los Pods igual que aquí (o lo hace Grafana Alloy, que entiende los mismos `ServiceMonitor`) y envía los datos con `remote_write` a un almacenamiento de largo plazo: Mimir, Grafana Cloud o Amazon Managed Prometheus. Junto con Loki para los logs y Tempo para las trazas, es lo que se conoce como **stack LGTM** (Loki, Grafana, Tempo, Mimir). No lo instalamos porque cada pieza necesita almacenamiento en S3 y no cabe en un nodo de laboratorio, pero lo que escribiste aquí sigue valiendo: el formato de `/metrics`, el `ServiceMonitor`, el PromQL y las alertas funcionan igual. Cambia dónde se guardan los datos y quién opera ese almacenamiento.
+- **Faltan logs y trazas.** Las métricas dicen *qué* y *cuánto*; las trazas de [OpenTelemetry](10-diseno-backend.md#6-opentelemetry-seguir-una-petición-entre-servicios) dicen *dónde* (en LGTM las guarda Tempo); los logs, *por qué* (Loki). Son tres señales complementarias. La búsqueda de logs centralizada tampoco la trae Kubernetes.
 - **Alertar sobre síntomas.** Alerta por lo que sufre el usuario (errores, latencia, caída), no por cada métrica rara. La CPU al 90% sin errores no despierta a nadie.
 - **Objetivos de servicio (SLO).** Alertar sobre cuánto del presupuesto de errores se consume es el siguiente nivel; aquí nos quedamos en umbrales simples.
 
-## 11. Limpiar
+## 10. Limpiar
 
 Los recursos de monitoreo de la API viven en `backend`; la pila, en `monitoring`. Antes de destruir la infraestructura, desinstala la pila:
 
