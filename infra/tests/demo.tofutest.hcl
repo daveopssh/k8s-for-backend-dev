@@ -52,7 +52,7 @@ mock_provider "aws" {
 }
 
 variables {
-  github_repository = "owner@123/course@456"
+  github_repository = "owner/course"
   github_branch     = "main"
 }
 
@@ -84,7 +84,10 @@ run "demo_access_is_scoped" {
     condition = alltrue([
       for role in [aws_iam_role.github_push, aws_iam_role.github_deploy] : (
         jsondecode(role.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:aud"] == "sts.amazonaws.com" &&
-        jsondecode(role.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:owner@123/course@456:ref:refs/heads/main"
+        toset(jsondecode(role.assume_role_policy).Statement[0].Condition.StringLike["token.actions.githubusercontent.com:sub"]) == toset([
+          "repo:owner/course:ref:refs/heads/main",
+          "repo:owner@*/course@*:ref:refs/heads/main",
+        ])
       )
     ])
     error_message = "OIDC trust must match the exact repository, branch and AWS audience, for both roles."

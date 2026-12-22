@@ -46,12 +46,12 @@ El laboratorio usa los módulos `terraform-aws-modules/vpc/aws` y `terraform-aws
 
 ```hcl
 aws_region        = "eu-west-1"
-github_repository = "OWNER@123456/REPO@456789"
+github_repository = "OWNER/REPO"
 github_branch     = "main"
 # github_oidc_provider_exists = true # si la cuenta ya tiene el proveedor OIDC de GitHub
 ```
 
-Usa la rama por defecto del repo, sea `main` o `master`. En los repos nuevos, GitHub incluye los IDs en el sujeto OIDC. Con `gh` autenticado puedes obtener ese valor con `gh api repos/OWNER/REPO --jq '"\(.owner.login)@\(.owner.id)/\(.name)@\(.id)"'`. Si tu repo todavía usa el [formato anterior](https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims), usa `OWNER/REPO` sin IDs. Si ya existe un proveedor OIDC de GitHub en la cuenta, configúralo como reutilizado antes del primer `apply` y comprueba que admite la audiencia `sts.amazonaws.com`.
+Usa la rama por defecto del repo, sea `main` o `master`. En los repos nuevos, GitHub incluye los IDs del dueño y del repo en el [sujeto OIDC](https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims) (`OWNER@ID/REPO@ID`); no hace falta que los busques: la política de confianza acepta los dos formatos a partir de `OWNER/REPO`. Si ya existe un proveedor OIDC de GitHub en la cuenta, configúralo como reutilizado antes del primer `apply` y comprueba que admite la audiencia `sts.amazonaws.com`.
 
 > **Si ya tienes un cluster con Auto Mode:** guarda una copia del estado local y del Service anterior. Primero, conserva el `compute_config` y los ajustes IAM de Auto Mode tal como están desplegados y añade el grupo gestionado y los add-ons. Confirma que el nuevo nodo esté `Ready` y que sus add-ons estén sanos. Si existe el Service `LoadBalancer` anterior, retíralo con Auto Mode aún activo y espera a que desaparezca el balanceador. Después deshabilita Auto Mode con `compute_config.enabled = false`, manteniendo sus roles y políticas con `create_auto_mode_iam_resources = true` y los mismos ajustes IAM. Por último, vuelve a la configuración final para retirar el IAM de Auto Mode. Revisa un plan por etapa y no aceptes un reemplazo del cluster. Deshabilitar Auto Mode termina sus nodos y borra sus balanceadores; volver a habilitarlo no recupera el hostname anterior.
 

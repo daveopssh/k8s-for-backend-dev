@@ -5,13 +5,13 @@ variable "aws_region" {
 }
 
 variable "github_repository" {
-  description = "Segmento del repositorio en el sub de GitHub OIDC: OWNER@ID/REPO@ID u OWNER/REPO (legado)."
+  description = "Repositorio de GitHub que puede asumir los roles de CI, como OWNER/REPO."
   type        = string
   default     = "daveopssh/k8s-for-backend-dev"
 
   validation {
-    condition     = can(regex("^[A-Za-z0-9-]+@[0-9]+/[A-Za-z0-9_.-]+@[0-9]+$|^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$", var.github_repository))
-    error_message = "Usa OWNER@ID/REPO@ID (inmutable) u OWNER/REPO (legado)."
+    condition     = can(regex("^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$", var.github_repository))
+    error_message = "Usa OWNER/REPO, sin IDs ni comodines."
   }
 }
 

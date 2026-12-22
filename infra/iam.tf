@@ -44,7 +44,20 @@ data "aws_iam_openid_connect_provider" "github" {
 # Dos roles de GitHub Actions, con la misma confianza (este repo, esta rama) y
 # permisos distintos. Quien publica la imagen no toca el cluster, y quien
 # despliega no puede publicar imágenes: si uno se compromete, el otro sigue limpio.
+#
+# GitHub manda el sub en uno de dos formatos según el repo:
+#   repo:OWNER/REPO:ref:refs/heads/RAMA              (repos antiguos)
+#   repo:OWNER@ID/REPO@ID:ref:refs/heads/RAMA        (repos creados desde julio de 2026)
+# Solo pides OWNER/REPO; los IDs se aceptan con un comodín. Como con el formato
+# antiguo, la confianza queda atada al nombre del repo, no a sus IDs.
 locals {
+  github_owner = split("/", var.github_repository)[0]
+  github_repo  = split("/", var.github_repository)[1]
+  github_subjects = [
+    "repo:${var.github_repository}:ref:refs/heads/${var.github_branch}",
+    "repo:${local.github_owner}@*/${local.github_repo}@*:ref:refs/heads/${var.github_branch}",
+  ]
+
   github_trust_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -56,7 +69,9 @@ locals {
       Condition = {
         StringEquals = {
           "${local.github_oidc_host}:aud" = "sts.amazonaws.com"
-          "${local.github_oidc_host}:sub" = "repo:${var.github_repository}:ref:refs/heads/${var.github_branch}"
+        }
+        StringLike = {
+          "${local.github_oidc_host}:sub" = local.github_subjects
         }
       }
     }]
