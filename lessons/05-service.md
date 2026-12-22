@@ -102,13 +102,13 @@ El selector debe coincidir con los labels, y los Pods deben estar Ready. Readine
 ## Probar desde la laptop
 
 ```bash
-kubectl port-forward svc/demo 18080:80
+kubectl port-forward svc/demo 8080:80
 ```
 
 En otra terminal:
 
 ```bash
-curl -s localhost:18080
+curl -s localhost:8080
 ```
 
 ```json
@@ -119,4 +119,4 @@ Antes conectabas al 8080 de un Pod elegido desde el Deployment. Ahora le indicas
 
 El nombre `demo` es para los clientes dentro del cluster; tu laptop no lo resuelve automáticamente. Si el Pod elegido termina, vuelve a abrir el port-forward.
 
-Cierra el túnel al terminar. La [parte 05b — ConfigMaps](05b-configmap.md) mueve `MESSAGE` a un ConfigMap sobre este mismo Deployment y Service.
+Cierra el túnel al terminar. En la [parte 06 — De Ingress a Gateway API](06-ingress-gateway.md) vas a enrutar tráfico HTTP a este mismo Service.

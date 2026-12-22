@@ -1,6 +1,6 @@
-# 07 — Workers, Jobs y CronJobs
+# 08 — Workers, Jobs y CronJobs
 
-[Índice del curso](../README.md). Sigue al laboratorio de [Gateway API](06-ingress-gateway.md). Usamos el mismo cluster `kind-backend`: el Gateway ya no está, pero el Deployment `demo`, el Service, el Secret y el ConfigMap `app-config` siguen.
+[Índice del curso](../README.md). Sigue a [07 — ConfigMaps](07-configmap.md). En `kind-backend` quedan el Deployment `demo`, el Service, el Secret y el ConfigMap `app-config`.
 
 ## Cuándo usar cada uno
 
@@ -55,4 +55,4 @@ Elimina el CronJob. Kubernetes también borra los Jobs que dependen de él, incl
 kubectl --context kind-backend -n default delete -f manifests/cronjob.yaml --cascade=foreground
 ```
 
-Conserva el Deployment, el Secret, el Service `demo` y el ConfigMap `app-config` para [08 — Operaciones](08-operaciones.md).
+Conserva el Deployment, el Secret, el Service `demo` y el ConfigMap `app-config` para [09 — Operaciones](09-operaciones.md).

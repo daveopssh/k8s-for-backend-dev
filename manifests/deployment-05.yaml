@@ -1,4 +1,4 @@
-# Lección 05b. Es deployment-04, pero MESSAGE viene del ConfigMap app-config.
+# Lección 07. Es deployment-04, pero MESSAGE viene del ConfigMap app-config.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

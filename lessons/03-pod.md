@@ -44,14 +44,14 @@ kubectl logs demo-pod
 ## Probar la API
 
 ```bash
-kubectl port-forward pod/demo-pod 18080:8080
+kubectl port-forward pod/demo-pod 8080:8080
 ```
 
 Deja esa terminal abierta. En otra:
 
 ```bash
-curl -s localhost:18080
-curl -s localhost:18080/health
+curl -s localhost:8080
+curl -s localhost:8080/health
 ```
 
 Respuesta de `/`:

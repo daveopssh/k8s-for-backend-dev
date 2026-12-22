@@ -1,5 +1,5 @@
 # Valores de kube-prometheus-stack para el laboratorio de EKS (un nodo t3.medium).
-# Parte de plataforma. Instalación y detalles en lessons/11-monitoreo.md.
+# Parte de plataforma. Instalación y detalles en lessons/12-monitoreo.md.
 #
 # Decisiones deliberadas, todas para que el laboratorio se pueda borrar entero:
 #   - Sin volúmenes persistentes: Prometheus usa emptyDir y pierde los datos al

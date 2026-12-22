@@ -1,6 +1,6 @@
-# 05b — ConfigMaps: la configuración fuera de la imagen
+# 07 — ConfigMaps: la configuración fuera de la imagen
 
-[Índice del curso](../README.md). Sigue el cluster de [05 — Services](05-service.md), con Deployment `demo` en `1.0` (`deployment-04.yaml`), Secret y Service `demo` creados, contexto `kind-backend`.
+[Índice del curso](../README.md). Sigue el cluster de [06 — De Ingress a Gateway API](06-ingress-gateway.md), con el Gateway ya retirado y el Deployment `demo` en `1.0` (`deployment-04.yaml`), Secret y Service `demo` creados, contexto `kind-backend`.
 
 ```bash
 kubectl config current-context
@@ -66,7 +66,7 @@ Es más corta, pero el YAML ya no dice qué variables recibe la app, y una clave
 
 ### Aplicar y comprobar
 
-El ConfigMap tiene que existir antes que los Pods que lo usan. Si no, el Pod no arranca (lo verás en la [08b](08b-troubleshooting.md)).
+El ConfigMap tiene que existir antes que los Pods que lo usan. Si no, el Pod no arranca.
 
 ```bash
 kubectl apply -f manifests/configmap-app.yaml
@@ -84,8 +84,8 @@ kubectl get pods -l app=demo
 Abre el túnel por el Service y, en otra terminal, haz el curl:
 
 ```bash
-kubectl port-forward svc/demo 18080:80
-curl -s localhost:18080   # en otra terminal
+kubectl port-forward svc/demo 8080:80
+curl -s localhost:8080   # en otra terminal
 ```
 
 El JSON trae `"message": "hola desde un ConfigMap"`, `"version": "1.0"` y `"token_set": true`. Cierra el port-forward.
@@ -204,7 +204,7 @@ kubectl delete configmap nginx-config
 kubectl get deploy,svc,configmap
 ```
 
-Tiene que quedar `demo` con `2/2`, el Service `demo` y `app-config`. `kube-root-ca.crt` lo crea Kubernetes en cada namespace; déjalo. La [parte 06](06-ingress-gateway.md) parte de este estado: imagen `1.0`, Secret, ConfigMap y Service.
+Tiene que quedar `demo` con `2/2`, el Service `demo` y `app-config`. `kube-root-ca.crt` lo crea Kubernetes en cada namespace; déjalo. La [parte 08 — Workers, Jobs y CronJobs](08-cronjobs.md) parte de este estado: imagen `1.0`, Secret, ConfigMap y Service.
 
 ## Referencias
 

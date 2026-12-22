@@ -1,6 +1,6 @@
-# 08 — Logs, shell y copiar
+# 09 — Logs, shell y copiar
 
-[Índice del curso](../README.md). Sigue el cluster de la [parte 07](07-cronjobs.md), con los Jobs de prueba retirados y Deployment `demo`, Secret, ConfigMap `app-config` y Service conservados, contexto `kind-backend`.
+[Índice del curso](../README.md). Sigue el cluster de la [parte 08](08-cronjobs.md), con los Jobs de prueba retirados y Deployment `demo`, Secret, ConfigMap `app-config` y Service conservados, contexto `kind-backend`.
 
 ```bash
 kubectl config current-context
@@ -17,9 +17,11 @@ kubectl logs -l app=demo --prefix --tail=10
 
 `--prefix` pone el nombre del Pod delante. Sin eso, las líneas de las dos copias se mezclan.
 
+Si el contenedor nunca llegó a arrancar, empieza por **Events** al final de `kubectl describe pod <pod>`. Si arrancó y luego falló, mira los logs.
+
 Si el contenedor muere y se reinicia, `kubectl get pods` muestra un `RESTARTS` que sube y `kubectl describe pod` un evento `Warning` `BackOff` (`Back-off restarting failed container...`). El STATUS puede decir `Error`, `OOMKilled` o `CrashLoopBackOff` según el momento y la versión de Kubernetes. `CrashLoopBackOff` es una razón que muestra kubectl, no una fase del Pod.
 
-Mientras el contenedor espera para reiniciar, `kubectl logs <pod>` muestra la ejecución que acaba de morir. Cuando ya arrancó otra vez, `kubectl logs <pod> --previous` muestra la anterior. Si `--previous` responde `unable to retrieve container logs`, usa `logs` sin `--previous`. Lo practicas en la [parte 08b](08b-troubleshooting.md).
+Mientras el contenedor espera para reiniciar, `kubectl logs <pod>` muestra la ejecución que acaba de morir. Cuando ya arrancó otra vez, `kubectl logs <pod> --previous` muestra la anterior. Si `--previous` responde `unable to retrieve container logs`, usa `logs` sin `--previous`.
 
 ## Shell
 
@@ -77,7 +79,7 @@ Devuélveme solo el bloque env completo y el comando kubectl para aplicarlo.
 
 2. Confirma que `API_TOKEN` sigue viniendo de `secretKeyRef` y que `RELEASE` es texto plano.
 3. Aplica y espera `kubectl rollout status deployment/demo`.
-4. Si tienes un túnel abierto, ciérralo. Abre uno nuevo con `kubectl port-forward svc/demo 18080:80` y, en otra terminal, ejecuta `curl -s localhost:18080`. Tiene que traer `"release": "mi-nombre"` y `"token_set": true`.
+4. Si tienes un túnel abierto, ciérralo. Abre uno nuevo con `kubectl port-forward svc/demo 8080:80` y, en otra terminal, ejecuta `curl -s localhost:8080`. Tiene que traer `"release": "mi-nombre"` y `"token_set": true`.
 5. `kubectl logs -l app=demo --tail=20` no debe contener el token.
 
-Cierra el port-forward y conserva `kind-backend`. En la [parte 08b](08b-troubleshooting.md) rompes cosas a propósito, en un namespace aparte, para aprender a diagnosticarlas. El borrado del cluster queda para el final de la [parte 09](09-diseno-backend.md).
+Cierra el port-forward y conserva `kind-backend`. Sigue con la [parte 10](10-diseno-backend.md); al final de esa lección borrarás el cluster.

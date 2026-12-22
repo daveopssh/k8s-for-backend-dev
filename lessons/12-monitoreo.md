@@ -1,8 +1,8 @@
-# 11 — Monitorear un backend
+# 12 — Monitorear un backend
 
-[Índice del curso](../README.md). Sigue a [10 — CI/CD](10-ci-cd.md) y usa el mismo cluster de EKS, con `demo` desplegado en el namespace `backend`. Esta lección es opcional: necesita el laboratorio de AWS en pie y genera costos mientras exista. Instalarás Prometheus, Alertmanager y Grafana, medirás la API y harás saltar una alerta.
+[Índice del curso](../README.md). Sigue a [11 — CI/CD](11-ci-cd.md) y usa el mismo cluster de EKS, con `demo` desplegado en el namespace `backend`. Esta lección es opcional: necesita el laboratorio de AWS en pie y genera costos mientras exista. Instalarás Prometheus, Alertmanager y Grafana, medirás la API y harás saltar una alerta.
 
-En la [08b](08b-troubleshooting.md) viste que un `OOMKilled` no deja nada en los logs, y en la [04b](04b-recursos.md) que el throttling de CPU tampoco. Los logs cuentan lo que el programa decidió escribir. Las **métricas** cuentan lo que pasa aunque nadie lo escriba, y puedes consultarlas y alertar sobre ellas.
+El throttling de CPU de la [04b](04b-recursos.md) no aparece en los logs de la app. Los logs cuentan lo que el programa decidió escribir. Las **métricas** cuentan lo que pasa aunque nadie lo escriba, y puedes consultarlas y alertar sobre ellas.
 
 ## 1. Qué mirar
 
@@ -21,13 +21,13 @@ Y las de la plataforma, que ya tienes sin escribir código: reinicios del conten
 Prometheus **tira** de las métricas: cada pocos segundos hace `GET /metrics` a cada Pod. [`app/server.py`](../app/server.py) lo implementa en formato de texto, sin dependencias. Abre un túnel y míralo:
 
 ```bash
-kubectl --context eks-backend-demo -n backend port-forward svc/demo 18080:80
+kubectl --context eks-backend-demo -n backend port-forward svc/demo 8080:80
 ```
 
 ```bash
-curl -fsS http://127.0.0.1:18080/ >/dev/null
-curl -s http://127.0.0.1:18080/fail
-curl -fsS http://127.0.0.1:18080/metrics | grep -v '^#' | grep -v _bucket
+curl -fsS http://127.0.0.1:8080/ >/dev/null
+curl -s http://127.0.0.1:8080/fail
+curl -fsS http://127.0.0.1:8080/metrics | grep -v '^#' | grep -v _bucket
 ```
 
 ```text
@@ -69,6 +69,7 @@ Los valores toman decisiones pensadas para un laboratorio que se borra entero:
 - **Sin LoadBalancer ni Ingress.** Entras con `port-forward`.
 - **Sin los componentes del control plane.** En EKS no puedes raspar etcd, el scheduler ni el controller manager: dejarlos activos solo produciría alertas falsas.
 - **Recursos acotados**, con las mismas reglas de la [04b](04b-recursos.md): requests pequeñas y un limit por componente.
+- **Sin filtro por release.** Prometheus puede leer los `ServiceMonitor` y `PrometheusRule` de la app aunque no los haya instalado Helm.
 
 Comprueba que cabe en el nodo. Un `t3.medium` tiene unos 17 huecos de Pod y la pila añade unos 6:
 
@@ -77,7 +78,7 @@ kubectl --context eks-backend-demo -n monitoring get pods
 kubectl --context eks-backend-demo describe node | grep -A8 'Allocated resources'
 ```
 
-Si `Allocated resources` se acerca al 100% de CPU o memoria, o algún Pod queda `Pending` con `Insufficient`, el nodo es pequeño: sube `instance_types` en `infra/main.tf` y vuelve a aplicar. Es el escenario de la [08b](08b-troubleshooting.md), esta vez de verdad.
+Si `Allocated resources` se acerca al 100% de CPU o memoria, o algún Pod queda `Pending` con `Insufficient`, el nodo es pequeño: sube `instance_types` en `infra/main.tf` y vuelve a aplicar.
 
 ## 4. Que Prometheus raspe la API
 
@@ -102,14 +103,14 @@ En <http://127.0.0.1:9090/targets> debe aparecer `serviceMonitor/backend/demo/0`
 En otra terminal, abre un túnel a la API y genera tráfico mixto durante un par de minutos:
 
 ```bash
-kubectl --context eks-backend-demo -n backend port-forward svc/demo 18080:80
+kubectl --context eks-backend-demo -n backend port-forward svc/demo 8080:80
 ```
 
 ```bash
 for i in $(seq 1 300); do
-  curl -s http://127.0.0.1:18080/ >/dev/null
-  curl -s http://127.0.0.1:18080/fail >/dev/null
-  curl -s "http://127.0.0.1:18080/burn?seconds=1" >/dev/null
+  curl -s http://127.0.0.1:8080/ >/dev/null
+  curl -s http://127.0.0.1:8080/fail >/dev/null
+  curl -s "http://127.0.0.1:8080/burn?seconds=1" >/dev/null
   sleep 0.3
 done
 ```
@@ -143,7 +144,7 @@ rate(container_cpu_usage_seconds_total{namespace="backend", container="app"}[1m]
 rate(container_cpu_cfs_throttled_periods_total{namespace="backend", container="app"}[1m])
   / rate(container_cpu_cfs_periods_total{namespace="backend", container="app"}[1m])
 
-# Reinicios y motivo de la última muerte (lección 08b)
+# Reinicios y motivo de la última muerte
 kube_pod_container_status_restarts_total{namespace="backend", container="app"}
 kube_pod_container_status_last_terminated_reason{namespace="backend", reason="OOMKilled"}
 ```
@@ -177,7 +178,7 @@ La cláusula `for:` evita que un pico de un segundo despierte a alguien. Aquí e
 Provócala con solo errores:
 
 ```bash
-for i in $(seq 1 600); do curl -s http://127.0.0.1:18080/fail >/dev/null; sleep 0.2; done
+for i in $(seq 1 600); do curl -s http://127.0.0.1:8080/fail >/dev/null; sleep 0.2; done
 ```
 
 En <http://127.0.0.1:9090/alerts>, `DemoHighErrorRatio` pasa de *Inactive* a **Pending** (la condición se cumple, pero aún no pasó el `for:`) y, un minuto después, a **Firing**. Prometheus entonces se la entrega a **Alertmanager**, que agrupa, silencia y decide a quién avisar:
@@ -190,16 +191,16 @@ En <http://127.0.0.1:9093> aparece la alerta activa. El laboratorio no la envía
 
 ## 8. Con el pipeline
 
-Haz un cambio visible en `app/server.py`, sube a la rama por defecto y espera a que el [pipeline de la lección 10](10-ci-cd.md) despliegue. Después de `rollout status`, consulta otra vez `app_info`: la serie con la versión anterior deja de actualizarse y aparece una con el SHA nuevo. El pipeline comprueba que el servicio responde; las métricas te dicen cómo se comporta **después**, con tráfico real. Un despliegue sano a las 3 de la tarde puede degradarse a las 3 de la mañana, y ahí no hay `rollout status` que lo vea.
+Haz un cambio visible en `app/server.py`, sube a la rama por defecto y espera a que el [pipeline de la lección 11](11-ci-cd.md) despliegue. Después de `rollout status`, consulta otra vez `app_info`: la serie con la versión anterior deja de actualizarse y aparece una con el SHA nuevo. El pipeline comprueba que el servicio responde; las métricas te dicen cómo se comporta **después**, con tráfico real. Un despliegue sano a las 3 de la tarde puede degradarse a las 3 de la mañana, y ahí no hay `rollout status` que lo vea.
 
 ## 9. Qué es esto y qué no
 
 - **Es efímero.** Seis horas de datos y sin réplicas: sirve para aprender, no para sobrevivir a un reinicio. Producción usa almacenamiento persistente o un servicio gestionado, como Amazon Managed Prometheus con Amazon Managed Grafana, o Container Insights de CloudWatch. Cuestan dinero y los gestiona AWS; no los instalamos.
-- **Faltan logs y trazas.** Las métricas dicen *qué* y *cuánto*; las trazas de [OpenTelemetry](09-diseno-backend.md#6-opentelemetry-seguir-una-petición-entre-servicios) dicen *dónde*; los logs, *por qué*. Son tres señales complementarias. La búsqueda de logs centralizada tampoco la trae Kubernetes.
+- **Faltan logs y trazas.** Las métricas dicen *qué* y *cuánto*; las trazas de [OpenTelemetry](10-diseno-backend.md#6-opentelemetry-seguir-una-petición-entre-servicios) dicen *dónde*; los logs, *por qué*. Son tres señales complementarias. La búsqueda de logs centralizada tampoco la trae Kubernetes.
 - **Alertar sobre síntomas.** Alerta por lo que sufre el usuario (errores, latencia, caída), no por cada métrica rara. La CPU al 90% sin errores no despierta a nadie.
 - **Objetivos de servicio (SLO).** Alertar sobre cuánto del presupuesto de errores se consume es el siguiente nivel; aquí nos quedamos en umbrales simples.
 
-## 10. Limpiar
+## 11. Limpiar
 
 Los recursos de monitoreo de la API viven en `backend`; la pila, en `monitoring`. Antes de destruir la infraestructura, desinstala la pila:
 

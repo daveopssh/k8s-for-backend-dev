@@ -1,6 +1,6 @@
-# 10 — CI/CD: de un commit a EKS
+# 11 — CI/CD: de un commit a EKS
 
-[Índice del curso](../README.md). Sigue a [09 — Diseñar y desplegar un backend](09-diseno-backend.md). En la 09 desplegaste una imagen nueva a mano en kind. Aquí lo hace un pipeline de GitHub Actions: prueba el cambio, publica la imagen en ECR y la despliega en EKS. Esta lección es opcional: necesita una cuenta de AWS y genera costos mientras el cluster exista.
+[Índice del curso](../README.md). Sigue a [10 — Diseñar y desplegar un backend](10-diseno-backend.md). En la 10 desplegaste una imagen nueva a mano en kind. Aquí lo hace un pipeline de GitHub Actions: prueba el cambio, publica la imagen en ECR y la despliega en EKS. Esta lección es opcional: necesita una cuenta de AWS y genera costos mientras el cluster exista.
 
 ## 1. Dos preguntas distintas
 
@@ -59,7 +59,7 @@ Dentro del cluster, el rol de deploy es un usuario más: [`infra/k8s/bootstrap.y
 
 ### Una imagen inmutable, por digest
 
-`build-push` etiqueta la imagen con el SHA del commit, el ID de la ejecución y el intento, y el repositorio de ECR tiene las etiquetas inmutables. Pero lo que pasa al siguiente job no es la etiqueta, sino el **digest** (`…@sha256:…`), que identifica el contenido exacto. `deploy` aplica esa referencia con la misma técnica de la 09:
+`build-push` etiqueta la imagen con el SHA del commit, el ID de la ejecución y el intento, y el repositorio de ECR tiene las etiquetas inmutables. Pero lo que pasa al siguiente job no es la etiqueta, sino el **digest** (`…@sha256:…`), que identifica el contenido exacto. `deploy` aplica esa referencia con la misma técnica de la 10:
 
 ```bash
 kubectl set image --local -f app/k8s/deployment.yaml "app=$IMAGE" -o yaml | kubectl apply -f -
@@ -107,8 +107,8 @@ Los rollbacks manuales (`rollout undo` y `set image` al digest anterior) siguen 
 
 ## Siguiente
 
-El pipeline sabe si el servicio *arrancó*, no cómo se comporta con tráfico real. La [lección 11](11-monitoreo.md) añade métricas, un dashboard y alertas sobre el mismo cluster.
+El pipeline sabe si el servicio *arrancó*, no cómo se comporta con tráfico real. La [lección 12](12-monitoreo.md) añade métricas, un dashboard y alertas sobre el mismo cluster.
 
 ## Cierre
 
-Borra el laboratorio como indica el README: dejar de usar el workflow no detiene los costos.
+Si vas a hacer la lección 12, conserva el cluster y bórralo al terminar. Si paras aquí, sigue el [paso 6 del README](../README.md#6-borrar-el-laboratorio). Dejar de usar el workflow no detiene los costos.

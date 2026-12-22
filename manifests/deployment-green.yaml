@@ -20,10 +20,7 @@ spec:
             - containerPort: 8080
           env:
             - name: MESSAGE
-              valueFrom:
-                configMapKeyRef:
-                  name: app-config
-                  key: MESSAGE
+              value: hola desde el deployment
             - name: API_TOKEN
               valueFrom:
                 secretKeyRef:

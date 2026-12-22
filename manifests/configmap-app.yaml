@@ -1,4 +1,4 @@
-# Lección 05b. Configuración no sensible de la API. La lee deployment-05.yaml.
+# Lección 07. Configuración no sensible de la API. La lee deployment-05.yaml.
 apiVersion: v1
 kind: ConfigMap
 metadata:

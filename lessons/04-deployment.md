@@ -6,7 +6,7 @@
 kubectl config current-context
 ```
 
-En la parte 03 borraste un Pod y no volvió. Un **Deployment** guarda una plantilla de Pod y cuántas copias quieres. Si falta una, un controller crea otra. Tú cambias el Deployment, no sus Pods a mano.
+En la parte 03 borraste un Pod y no volvió. Para desplegar nuestra app usamos un **Deployment**: repone los Pods que faltan y permite actualizar la app sin cambiar los Pods a mano. Tú le das la plantilla y le dices cuántas copias quieres.
 
 La base es [`manifests/deployment-01.yaml`](../manifests/deployment-01.yaml). Los tres archivos de esta lección actualizan el mismo Deployment, `demo`, y cada uno añade algo al anterior. Empieza con el primero:
 
@@ -93,7 +93,7 @@ El comando borra las dos copias de demo. El Deployment las reemplaza; el Pod sue
 Todavía no hay Service. `port-forward` puede elegir un Pod del Deployment y conectar tu puerto local directamente al 8080 de ese Pod:
 
 ```bash
-kubectl port-forward deploy/demo 18080:8080
+kubectl port-forward deploy/demo 8080:8080
 ```
 
 No balancea entre las réplicas ni publica la app para otros servicios. Es solo el túnel local de esta prueba.
@@ -101,7 +101,7 @@ No balancea entre las réplicas ni publica la app para otros servicios. Es solo 
 En otra terminal:
 
 ```bash
-curl -s localhost:18080
+curl -s localhost:8080
 ```
 
 ```json
@@ -122,13 +122,13 @@ kubectl rollout status deployment/demo
 Cierra el port-forward y ábrelo. El túnel anterior puede seguir en el Pod viejo o cerrarse cuando ese Pod termina.
 
 ```bash
-kubectl port-forward deploy/demo 18080:8080
+kubectl port-forward deploy/demo 8080:8080
 ```
 
 En otra terminal:
 
 ```bash
-curl -s localhost:18080
+curl -s localhost:8080
 ```
 
 `"message"` pasa a `"hola desde el deployment"`. Cambió la plantilla, así que los Pods son nuevos.
@@ -166,13 +166,13 @@ El rollout no mata las dos copias a la vez. La nueva no entra al Service hasta q
 `port-forward` se queda pegado al Pod que eligió al arrancar. Ciérralo y ábrelo para probar un Pod nuevo.
 
 ```bash
-kubectl port-forward deploy/demo 18080:8080
+kubectl port-forward deploy/demo 8080:8080
 ```
 
 En otra terminal:
 
 ```bash
-curl -s localhost:18080
+curl -s localhost:8080
 ```
 
 `"version"` tiene que ser `"1.1"`.
@@ -202,7 +202,7 @@ La app la lee con `os.environ.get("MESSAGE", "sin MESSAGE")`. Cambiar el mensaje
 
 ### Una variable desde un Secret
 
-Para el token, el valor vive en otro objeto. [`manifests/secret.yaml`](../manifests/secret.yaml):
+El token vive en un **Secret**. Puedes pasarlo al Pod como variable de entorno o montarlo como archivo. Aquí empezamos con la variable. Este es [`manifests/secret.yaml`](../manifests/secret.yaml):
 
 ```yaml
 apiVersion: v1
@@ -257,11 +257,11 @@ Este archivo deja la imagen en `1.0`. Tiene que decir `token_len=21` y `version=
 Cierra el port-forward y ábrelo otra vez. En otra terminal, haz el curl:
 
 ```bash
-kubectl port-forward deploy/demo 18080:8080
+kubectl port-forward deploy/demo 8080:8080
 ```
 
 ```bash
-curl -s localhost:18080
+curl -s localhost:8080
 ```
 
 La respuesta debe traer `"token_set": true`. La [parte 04b](04b-recursos.md) parte de este Deployment con el Secret y le agrega requests y limits.

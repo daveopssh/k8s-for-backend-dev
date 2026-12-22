@@ -1,6 +1,6 @@
 # 06 — De Ingress a Gateway API
 
-[Índice del curso](../README.md). Sigue el cluster de [05b — ConfigMaps](05b-configmap.md), con Deployment `demo` en `1.0`, Secret, ConfigMap `app-config` y Service creados. En esta lección, la `1.1` de la parte 02 solo se usa en el ejercicio opcional.
+[Índice del curso](../README.md). Sigue el cluster de [05 — Services](05-service.md), con Deployment `demo` en `1.0`, Secret y Service creados. En esta lección, la `1.1` de la parte 02 solo se usa en el ejercicio opcional.
 
 Este laboratorio usa el namespace `default`. Cierra los port-forwards anteriores y confirma que estás en el cluster local, no en el del trabajo:
 
@@ -99,13 +99,13 @@ kubectl -n default describe httproute demo
 En la ruta, bajo `Parents`, busca `Accepted: True` y `ResolvedRefs: True`: el Gateway aceptó la ruta y el controller encontró su Service. El estado puede tardar unos segundos en aparecer. Si sigue sin aparecer o alguna condición está en `False`, revisa el `describe` antes de hacer el curl.
 
 ```bash
-kubectl -n default port-forward svc/demo-gateway-nginx 18080:80
+kubectl -n default port-forward svc/demo-gateway-nginx 8080:80
 ```
 
 En otra terminal:
 
 ```bash
-curl -fsS -H 'Host: demo.local' http://127.0.0.1:18080/
+curl -fsS -H 'Host: demo.local' http://127.0.0.1:8080/
 ```
 
 Debe devolver `"version": "1.0"` y `"token_set": true`. `Host` hace coincidir el hostname sin tener que editar `/etc/hosts`. A diferencia de la parte 05, el túnel no va directo al backend: va al **proxy NGINX**, que aplica la ruta de Gateway API.
@@ -124,8 +124,8 @@ kubectl -n default describe httproute demo-preview
 La [ruta de preview](../manifests/httproute-preview.yaml) comparte el Gateway, el host y el path con la ruta normal. Su condición `X-Preview: green` es más específica, así que gana cuando llega ese header. Cuando esté aceptada y sus referencias estén resueltas, prueba las dos rutas por el mismo túnel:
 
 ```bash
-curl -fsS -H 'Host: demo.local' http://127.0.0.1:18080/
-curl -fsS -H 'Host: demo.local' -H 'X-Preview: green' http://127.0.0.1:18080/
+curl -fsS -H 'Host: demo.local' http://127.0.0.1:8080/
+curl -fsS -H 'Host: demo.local' -H 'X-Preview: green' http://127.0.0.1:8080/
 ```
 
 La primera respuesta debe traer `"version": "1.0"`. La segunda, `"version": "1.1"`. Las dos deben mantener `"token_set": true`.
@@ -140,7 +140,7 @@ Una vez verificado green, cambia el destino de la única regla de la ruta normal
 kubectl -n default patch httproute demo --type=json \
   -p='[{"op":"replace","path":"/spec/rules/0/backendRefs/0/name","value":"demo-green"}]'
 kubectl -n default describe httproute demo
-curl -fsS -H 'Host: demo.local' http://127.0.0.1:18080/
+curl -fsS -H 'Host: demo.local' http://127.0.0.1:8080/
 ```
 
 Después de que NGINX reciba el cambio, el curl normal debe traer `"version": "1.1"`. La propagación es asíncrona: `Accepted` no significa que el proxy ya sirve la revisión nueva. Repite el curl hasta comprobarlo.
@@ -149,7 +149,7 @@ Rollback del tráfico: vuelve a aplicar la ruta guardada, que mantiene blue como
 
 ```bash
 kubectl -n default apply -f manifests/httproute.yaml
-curl -fsS -H 'Host: demo.local' http://127.0.0.1:18080/
+curl -fsS -H 'Host: demo.local' http://127.0.0.1:8080/
 ```
 
 Tras propagarse, vuelve `"version": "1.0"`. No borres blue antes de terminar la validación y el periodo de observación.
@@ -177,7 +177,7 @@ kubectl -n default delete -f manifests/gateway.yaml
 helm uninstall ngf --namespace nginx-gateway
 ```
 
-No borres `demo`, su Secret, su Service ni el ConfigMap `app-config`: seguimos con el mismo backend en [07 — Workers, Jobs y CronJobs](07-cronjobs.md). Las CRDs de Gateway API se quedan hasta el borrado final del cluster local. No borres CRDs manualmente en un cluster compartido: eliminarías también sus recursos.
+Conserva `demo`, su Secret y su Service para [07 — ConfigMaps](07-configmap.md). Las CRDs de Gateway API se quedan hasta el borrado final del cluster local. No borres CRDs manualmente en un cluster compartido: eliminarías también sus recursos.
 
 ## Referencias
 

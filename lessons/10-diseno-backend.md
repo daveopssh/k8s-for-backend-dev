@@ -1,6 +1,6 @@
-# 09 — Diseñar y desplegar un backend en Kubernetes
+# 10 — Diseñar y desplegar un backend en Kubernetes
 
-[Índice del curso](../README.md). Sigue a [08b — Diagnosticar una app rota](08b-troubleshooting.md), con el namespace `diagnostico` ya borrado y `demo` intacto en `default`. Al final desplegarás una versión nueva de la misma API: en kind. La lección siguiente lo automatiza con GitHub Actions, ECR y EKS.
+[Índice del curso](../README.md). Sigue a [09 — Operaciones](09-operaciones.md), con `demo` todavía en `default`. Al final desplegarás una versión nueva de la misma API: en kind. La lección siguiente lo automatiza con GitHub Actions, ECR y EKS.
 
 ## 1. Cómo organizar los manifiestos
 
@@ -17,13 +17,13 @@ orders/
 
 El `Deployment` dice qué imagen corre y cómo arranca. El `Service` le da un nombre estable dentro del cluster. Si plataforma ya mantiene un Gateway compartido, tu repo puede incluir el `HTTPRoute` de tu API sin hacerse dueño del Gateway. Es la separación que vimos en la [parte 06](06-ingress-gateway.md).
 
-La [lección 10](10-ci-cd.md) sigue esta forma: [`app/`](../app/) tiene `server.py`, el `Dockerfile` y [`k8s/`](../app/k8s/) con el Deployment, el Service y el ServiceAccount de la API. Lo que es de plataforma (la infraestructura, el namespace y los permisos de CI) vive aparte, en [`infra/`](../infra/).
+La [lección 11](11-ci-cd.md) sigue esta forma: [`app/`](../app/) tiene `server.py`, el `Dockerfile` y [`k8s/`](../app/k8s/) con el Deployment, el Service y el ServiceAccount de la API. Lo que es de plataforma (la infraestructura, el namespace y los permisos de CI) vive aparte, en [`infra/`](../infra/).
 
 Sube a Git los manifiestos y las referencias a Secrets, no los valores sensibles. Empieza con YAML plano. No necesitas un chart propio para desplegar dos archivos. Para el laboratorio usaremos [`deployment-05.yaml`](../manifests/deployment-05.yaml), su [`configmap-app.yaml`](../manifests/configmap-app.yaml) y [`service.yaml`](../manifests/service.yaml).
 
 ## 2. Variables de entorno y Secrets
 
-En nuestra API, `MESSAGE` es configuración normal; `API_TOKEN` es sensible. Para Python ambos son variables de entorno, pero Kubernetes obtiene sus valores de sitios distintos: `MESSAGE` vive en un ConfigMap ([lección 05b](05b-configmap.md)) y `API_TOKEN` en un Secret ([lección 04](04-deployment.md)). El repo guarda estas referencias, no los valores reales.
+En nuestra API, `MESSAGE` es configuración normal; `API_TOKEN` es sensible. Para Python ambos son variables de entorno, pero Kubernetes obtiene sus valores de sitios distintos: `MESSAGE` vive en un ConfigMap ([lección 07](07-configmap.md)) y `API_TOKEN` en un Secret ([lección 04](04-deployment.md)). El repo guarda estas referencias, no los valores reales.
 
 ```yaml
 env:
@@ -83,7 +83,7 @@ POST /orders            2.0 s
 
 **OpenTelemetry (OTel)** permite generar y exportar trazas, métricas y logs. Empieza instrumentando HTTP entrante, clientes HTTP y acceso a la base de datos. Propaga el contexto de traza cuando pedidos llama a pagos y agrega el `trace_id` activo a tus logs para saltar del evento a la traza. Las métricas te dicen si esa latencia fue un caso aislado o está subiendo para todos.
 
-Usa un nombre de servicio estable y exporta al destino acordado con plataforma, normalmente un OTel Collector que reenvía a un backend de observabilidad. OTel no es el dashboard. No pongas secretos en atributos ni IDs de petición en labels de métricas. En esta parte leemos la traza de ejemplo; no instalamos un pipeline de trazas. Las métricas sí las instalamos y medimos en la [lección 11](11-monitoreo.md).
+Usa un nombre de servicio estable y exporta al destino acordado con plataforma, normalmente un OTel Collector que reenvía a un backend de observabilidad. OTel no es el dashboard. No pongas secretos en atributos ni IDs de petición en labels de métricas. En esta parte leemos la traza de ejemplo; no instalamos un pipeline de trazas. Las métricas sí las instalamos y medimos en la [lección 12](12-monitoreo.md).
 
 ## 7. En EKS: permisos de AWS con Pod Identity
 
@@ -103,7 +103,7 @@ No con una access key en un Secret. Esa clave no caduca, hay que rotarla a mano 
 | ServiceAccount y `serviceAccountName` en el Deployment | Kubernetes, en el repo de la app | Equipo del backend |
 | SDK de AWS con la cadena de credenciales por defecto | Tu código | Equipo del backend |
 
-El laboratorio de EKS de este curso lo usa de verdad. [`infra/pod-identity.tf`](../infra/pod-identity.tf) crea un bucket de prueba, el rol `backend-dev-curso-demo-api` y su asociación con el ServiceAccount `backend/demo`, definido en [`app/k8s/serviceaccount.yaml`](../app/k8s/serviceaccount.yaml) y usado por [`app/k8s/deployment.yaml`](../app/k8s/deployment.yaml). Lo compruebas en el paso [Comprobar Pod Identity](../README.md#4-comprobar-pod-identity) del README, después de montar el laboratorio de la [lección 10](10-ci-cd.md). El plugin de red usa el mismo mecanismo: en [`infra/iam.tf`](../infra/iam.tf), el rol `vpc_cni` se asocia al ServiceAccount `aws-node`. Detalles en [Cómo funciona EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-how-it-works.html).
+El laboratorio de EKS de este curso lo usa de verdad. [`infra/pod-identity.tf`](../infra/pod-identity.tf) crea un bucket de prueba, el rol `backend-dev-curso-demo-api` y su asociación con el ServiceAccount `backend/demo`, definido en [`app/k8s/serviceaccount.yaml`](../app/k8s/serviceaccount.yaml) y usado por [`app/k8s/deployment.yaml`](../app/k8s/deployment.yaml). Lo compruebas en el paso [Comprobar Pod Identity](../README.md#4-comprobar-pod-identity) del README, después de montar el laboratorio de la [lección 11](11-ci-cd.md). El plugin de red usa el mismo mecanismo: en [`infra/iam.tf`](../infra/iam.tf), el rol `vpc_cni` se asocia al ServiceAccount `aws-node`. Detalles en [Cómo funciona EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-how-it-works.html).
 
 ### El rol y la asociación, en OpenTofu
 
@@ -231,7 +231,7 @@ En kind no existe nada de esto. En local, el SDK usa tu perfil de AWS o un S3 co
 
 ### En kind: desplegar una imagen nueva desde el manifiesto
 
-Cierra los port-forwards anteriores. Usamos un namespace nuevo para no pisar los ejercicios de la 08 y la 08b. Seguimos en el cluster `backend` de la parte 02, con `demo-api:1.0` ya cargada. Ejecuta los bloques desde la raíz del repo, en Bash:
+Cierra los port-forwards anteriores. Usamos un namespace nuevo para no pisar el ejercicio de la 09. Seguimos en el cluster `backend` de la parte 02, con `demo-api:1.0` ya cargada. Ejecuta los bloques desde la raíz del repo, en Bash:
 
 ```bash
 kubectl --context kind-backend create namespace backend
@@ -239,10 +239,10 @@ kubectl --context kind-backend -n backend apply \
   -f manifests/configmap-app.yaml -f manifests/secret.yaml -f manifests/service.yaml \
   -f manifests/deployment-05.yaml
 kubectl --context kind-backend -n backend rollout status deploy/demo --timeout=2m
-kubectl --context kind-backend -n backend port-forward svc/demo 18080:80
+kubectl --context kind-backend -n backend port-forward svc/demo 8080:80
 ```
 
-En otra terminal, `curl -fsS http://127.0.0.1:18080/` muestra `"version": "1.0"`, `"message": "hola desde un ConfigMap"` y `"token_set": true`. Cierra el túnel. Ahora construye una versión nueva con el mismo Dockerfile; `APP_VERSION` es el cambio visible de este demo:
+En otra terminal, `curl -fsS http://127.0.0.1:8080/` muestra `"version": "1.0"`, `"message": "hola desde un ConfigMap"` y `"token_set": true`. Cierra el túnel. Ahora construye una versión nueva con el mismo Dockerfile; `APP_VERSION` es el cambio visible de este demo:
 
 ```bash
 docker build -t demo-api:1.2 --build-arg APP_VERSION=1.2 app
@@ -252,7 +252,7 @@ set -o pipefail
 kubectl set image --local -f manifests/deployment-05.yaml app=demo-api:1.2 -o yaml |
   kubectl --context kind-backend -n backend apply -f -
 kubectl --context kind-backend -n backend rollout status deploy/demo --timeout=2m
-kubectl --context kind-backend -n backend port-forward svc/demo 18080:80
+kubectl --context kind-backend -n backend port-forward svc/demo 8080:80
 ```
 
 Repite el curl: ahora debe devolver `"version": "1.2"`, `"message": "hola desde un ConfigMap"` y `"token_set": true`. El túnel nuevo evita quedarte conectado al Pod anterior. Después del curl, `kubectl --context kind-backend -n backend logs -l app=demo --prefix --tail=10` muestra el arranque de los Pods y la petición sin revelar el token.
@@ -261,7 +261,7 @@ Repite el curl: ahora debe devolver `"version": "1.2"`, `"message": "hola desde 
 
 ### Siguiente: que lo haga un pipeline
 
-Lo que hiciste a mano (probar, construir, publicar la imagen y aplicarla desde el YAML guardado) es lo que automatiza la [lección 10](10-ci-cd.md) con GitHub Actions, ECR y EKS. Es opcional: necesita una cuenta de AWS y genera costos.
+Lo que hiciste a mano (probar, construir, publicar la imagen y aplicarla desde el YAML guardado) es lo que automatiza la [lección 11](11-ci-cd.md) con GitHub Actions, ECR y EKS. Es opcional: necesita una cuenta de AWS y genera costos.
 
 ### Cerrar el laboratorio local
 

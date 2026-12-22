@@ -4,10 +4,10 @@ Si ya empaquetas tu backend con Docker, este curso te enseña a leer sus manifie
 
 ## Antes de empezar
 
-- Ten [Docker](https://docs.docker.com/get-docker/) en ejecución e instala [kind](https://kind.sigs.k8s.io/docs/user/quick-start/) y [kubectl](https://kubernetes.io/docs/tasks/tools/). Para la lección 06 también necesitas [Helm](https://helm.sh/docs/intro/install/). Las lecciones 05b y 08b usan las imágenes públicas `nginx:1.30-alpine` y `busybox:1.37`: el nodo las descarga la primera vez, así que necesitas conexión a internet.
+- Ten [Docker](https://docs.docker.com/get-docker/) en ejecución e instala [kind](https://kind.sigs.k8s.io/docs/user/quick-start/) y [kubectl](https://kubernetes.io/docs/tasks/tools/). Para la lección 06 también necesitas [Helm](https://helm.sh/docs/intro/install/). La lección 07 usa la imagen pública `nginx:1.30-alpine`: el nodo la descarga la primera vez, así que necesitas conexión a internet.
 - Ejecuta los comandos desde la raíz de este repositorio, no desde `lessons/`. Usa dos terminales cuando un ejercicio combine `kubectl port-forward` y `curl`.
 - Anota tu contexto actual antes de crear el cluster. En los ejercicios locales, comprueba que estás en `kind-backend` y en el namespace `default`, salvo cuando la lección indique otro namespace.
-- Sigue las lecciones en orden: varios ejercicios reutilizan lo que desplegaste en la lección anterior. La limpieza final está en la lección 09.
+- Sigue las lecciones en orden: varios ejercicios reutilizan lo que desplegaste en la lección anterior. La limpieza final está en la lección 10.
 
 ## Lecciones
 
@@ -19,25 +19,24 @@ Si ya empaquetas tu backend con Docker, este curso te enseña a leer sus manifie
 | [04 · Deployments](lessons/04-deployment.md) | Mantener réplicas, actualizar una imagen y pasar configuración y Secrets. |
 | [04b · Requests y limits](lessons/04b-recursos.md) | Reservar CPU y memoria, leer las clases de QoS y ver el throttling. Opcional: `kubectl top` con metrics-server. |
 | [05 · Services](lessons/05-service.md) | Darle a la API un nombre estable y comprobar qué Pods reciben tráfico. |
-| [05b · ConfigMaps](lessons/05b-configmap.md) | Sacar la configuración de la imagen, con env y con un `nginx.conf` montado como archivo. |
 | [06 · De Ingress a Gateway API](lessons/06-ingress-gateway.md) | Enrutar por host con NGINX Gateway Fabric. Extra: probar y revertir un cambio blue/green. |
-| [07 · Workers, Jobs y CronJobs](lessons/07-cronjobs.md) | Ejecutar una tarea manual y otra programada que llama a la API dentro del cluster. |
-| [08 · Operaciones](lessons/08-operaciones.md) | Revisar logs, abrir una shell, copiar archivos y resolver un ejercicio de configuración. |
-| [08b · Diagnosticar una app rota](lessons/08b-troubleshooting.md) | Romper siete cosas a propósito en un namespace aparte y leer cada síntoma: imagen, crash, readiness, OOM, Pending, Service y ConfigMap. |
-| [09 · Diseñar y desplegar un backend](lessons/09-diseno-backend.md) | Diseñar para Kubernetes y desplegar una versión nueva en kind. |
-| [10 · CI/CD: de un commit a EKS](lessons/10-ci-cd.md) | Opcional. Probar cada PR, publicar la imagen en ECR y desplegarla en EKS con GitHub Actions, con dos roles y vuelta atrás automática. |
-| [11 · Monitorear un backend](lessons/11-monitoreo.md) | Opcional, sobre el mismo EKS. Exponer `/metrics`, instalar Prometheus, Alertmanager y Grafana, leer RED y hacer saltar una alerta. |
+| [07 · ConfigMaps](lessons/07-configmap.md) | Sacar la configuración de la imagen, con env y con un `nginx.conf` montado como archivo. |
+| [08 · Workers, Jobs y CronJobs](lessons/08-cronjobs.md) | Ejecutar una tarea manual y otra programada que llama a la API dentro del cluster. |
+| [09 · Operaciones](lessons/09-operaciones.md) | Revisar logs, abrir una shell, copiar archivos y resolver un ejercicio de configuración. |
+| [10 · Diseñar y desplegar un backend](lessons/10-diseno-backend.md) | Diseñar para Kubernetes y desplegar una versión nueva en kind. |
+| [11 · CI/CD: de un commit a EKS](lessons/11-ci-cd.md) | Opcional. Probar cada PR, publicar la imagen en ECR y desplegarla en EKS con GitHub Actions, con dos roles y vuelta atrás automática. |
+| [12 · Monitorear un backend](lessons/12-monitoreo.md) | Opcional, sobre el mismo EKS. Exponer `/metrics`, instalar Prometheus, Alertmanager y Grafana, leer RED y hacer saltar una alerta. |
 
 ## Archivos del laboratorio
 
-- [`app/`](app/): la API, sus pruebas, su Dockerfile y, en [`app/k8s/`](app/k8s/), los manifiestos con los que corre en EKS (incluido el monitoreo en `monitoring/`). Es la forma que recomienda la lección 09: el código y sus manifiestos, juntos.
+- [`app/`](app/): la API, sus pruebas, su Dockerfile y, en [`app/k8s/`](app/k8s/), los manifiestos con los que corre en EKS (incluido el monitoreo en `monitoring/`). Es la forma que recomienda la lección 10: el código y sus manifiestos, juntos.
 - [`kind.yaml`](kind.yaml): configuración del cluster local de un nodo.
-- [`manifests/`](manifests/): empieza con `pod.yaml`; usa `deployment-01.yaml`, `deployment-02.yaml` y `deployment-03.yaml` en el orden de la lección 04, `deployment-04.yaml` (requests y limits) en la 04b y `deployment-05.yaml` con `configmap-app.yaml` en la 05b. Incluye también el Service, el Gateway y las rutas, el CronJob, el proxy nginx con su [`nginx/nginx.conf`](manifests/nginx/nginx.conf) y los siete escenarios rotos de [`troubleshooting/`](manifests/troubleshooting/). Aplica solo los archivos que indica cada lección, no todo el directorio de una vez: los de `troubleshooting/` están rotos a propósito y van solo al namespace `diagnostico`.
-- [`infra/`](infra/): la parte de plataforma de las lecciones 10 y 11 (EKS): OpenTofu, [`k8s/bootstrap.yaml`](infra/k8s/bootstrap.yaml) (namespace y permisos de CI) y los valores de Helm del monitoreo en [`monitoring/`](infra/monitoring/). El laboratorio local no requiere una cuenta de AWS.
+- [`manifests/`](manifests/): empieza con `pod.yaml`; usa `deployment-01.yaml`, `deployment-02.yaml` y `deployment-03.yaml` en el orden de la lección 04, `deployment-04.yaml` (requests y limits) en la 04b y `deployment-05.yaml` con `configmap-app.yaml` en la 07. Incluye también el Service, el Gateway y las rutas, el CronJob y el proxy nginx con su [`nginx/nginx.conf`](manifests/nginx/nginx.conf). Aplica solo los archivos que indica cada lección, no todo el directorio de una vez.
+- [`infra/`](infra/): la parte de plataforma de las lecciones 11 y 12 (EKS): OpenTofu, [`k8s/bootstrap.yaml`](infra/k8s/bootstrap.yaml) (namespace y permisos de CI) y los valores de Helm del monitoreo en [`monitoring/`](infra/monitoring/). El laboratorio local no requiere una cuenta de AWS.
 
 ## Desplegar en EKS (opcional)
 
-Publica esta carpeta como raíz de tu propio repositorio de GitHub para que Actions encuentre [`ci.yml`](.github/workflows/ci.yml) (pruebas en cada PR) y [`deploy-eks.yml`](.github/workflows/deploy-eks.yml) (publica y despliega al hacer merge). Los workflows corren en los runners que da GitHub (`ubuntu-latest`); el de despliegue no hace nada hasta que configures las variables `AWS_PUSH_ROLE_ARN` y `AWS_DEPLOY_ROLE_ARN`. La [lección 10](lessons/10-ci-cd.md) explica el pipeline. Usa una cuenta AWS de pruebas, OpenTofu 1.11.x, AWS CLI v2, `kubectl` 1.37 y `jq`. Ejecuta los comandos desde la raíz del curso, en Bash. EKS, el nodo y la NAT generan costos incluso sin tráfico: borra el laboratorio al terminar.
+Publica esta carpeta como raíz de tu propio repositorio de GitHub para que Actions encuentre [`ci.yml`](.github/workflows/ci.yml) (pruebas en cada PR) y [`deploy-eks.yml`](.github/workflows/deploy-eks.yml) (publica y despliega al hacer merge). Los workflows corren en los runners que da GitHub (`ubuntu-latest`); el de despliegue no hace nada hasta que configures las variables `AWS_PUSH_ROLE_ARN` y `AWS_DEPLOY_ROLE_ARN`. La [lección 11](lessons/11-ci-cd.md) explica el pipeline. Usa una cuenta AWS de pruebas, OpenTofu 1.11.x, AWS CLI v2, `kubectl` 1.37 y `jq`. Ejecuta los comandos desde la raíz del curso, en Bash. EKS, el nodo y la NAT generan costos incluso sin tráfico: borra el laboratorio al terminar.
 
 ### 1. Crear la infraestructura
 
@@ -93,21 +92,21 @@ En **Settings → Secrets and variables → Actions → Variables**, copia `AWS_
 Actions prueba el cambio, publica la imagen en ECR, aplica el Deployment por digest, espera a que la réplica esté lista y comprueba que la API responde con el SHA del commit. Si algo falla, vuelve a la revisión anterior. El nodo descarga la imagen con su propio rol. Cuando termine el workflow, abre el túnel en una terminal:
 
 ```bash
-kubectl --context eks-backend-demo -n backend port-forward svc/demo 18080:80
+kubectl --context eks-backend-demo -n backend port-forward svc/demo 8080:80
 ```
 
 Desde otra terminal:
 
 ```bash
-curl -fsS http://127.0.0.1:18080/health
-curl -fsS http://127.0.0.1:18080/ | jq -er '.version'
+curl -fsS http://127.0.0.1:8080/health
+curl -fsS http://127.0.0.1:8080/ | jq -er '.version'
 ```
 
 La versión debe coincidir con el SHA del commit de la ejecución.
 
 ### 4. Comprobar Pod Identity
 
-[`infra/pod-identity.tf`](infra/pod-identity.tf) crea un bucket S3 de prueba, un rol de IAM que solo puede leer y escribir en él, y una asociación de EKS Pod Identity entre ese rol y el ServiceAccount `backend/demo`. La lección 09 explica cómo funciona. Los Pods con ese ServiceAccount reciben credenciales temporales del rol sin ninguna clave en el YAML ni en un Secret.
+[`infra/pod-identity.tf`](infra/pod-identity.tf) crea un bucket S3 de prueba, un rol de IAM que solo puede leer y escribir en él, y una asociación de EKS Pod Identity entre ese rol y el ServiceAccount `backend/demo`. La lección 10 explica cómo funciona. Los Pods con ese ServiceAccount reciben credenciales temporales del rol sin ninguna clave en el YAML ni en un Secret.
 
 La API del curso no usa S3, pero sus Pods ya reciben las variables que EKS inyecta:
 
@@ -132,7 +131,7 @@ El ARN es `assumed-role/backend-dev-curso-demo-api/...`, y el Pod escribe y list
 
 ### 5. Volver a la versión anterior
 
-Si un despliegue no llega a Ready o la API no responde con el SHA esperado, el workflow ya ejecuta `rollout undo` por ti (lección 10). Estas son las dos formas de hacerlo a mano. Cierra el túnel antes de cualquiera de las dos.
+Si un despliegue no llega a Ready o la API no responde con el SHA esperado, el workflow ya ejecuta `rollout undo` por ti (lección 11). Estas son las dos formas de hacerlo a mano. Cierra el túnel antes de cualquiera de las dos.
 
 **Con `rollout undo`.** El Deployment guarda sus revisiones anteriores. `undo` vuelve a la anterior sin que tengas que saber qué imagen era:
 
@@ -157,7 +156,7 @@ Las dos cambian el cluster, no Git: el siguiente push vuelve a desplegar lo que 
 
 ### 6. Borrar el laboratorio
 
-Deshabilita el workflow, cancela las ejecuciones pendientes y cierra los túneles. Si hiciste la [lección 11](lessons/11-monitoreo.md), desinstala antes la pila de monitoreo (el final de esa lección tiene los comandos).
+Deshabilita el workflow, cancela las ejecuciones pendientes y cierra los túneles. Si hiciste la [lección 12](lessons/12-monitoreo.md), desinstala antes la pila de monitoreo (el final de esa lección tiene los comandos).
 
 ```bash
 tofu -chdir=infra plan -destroy -out=borrar.tfplan

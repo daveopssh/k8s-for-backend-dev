@@ -68,7 +68,7 @@ El scheduler suma los requests de los Pods que ya están en el nodo y compara co
 kubectl describe node | grep -A 9 "Allocated resources"
 ```
 
-Cuenta lo **reservado**, no lo que se usa ahora. Si ningún nodo tiene hueco, tu Pod queda en `Pending` con el evento `0/1 nodes are available: 1 Insufficient cpu`. Requests inflados desperdician capacidad; requests muy bajos llenan un nodo de Pods que luego compiten. Ese `Pending` lo provocas tú en la [08b](08b-troubleshooting.md).
+Cuenta lo **reservado**, no lo que se usa ahora. Si ningún nodo tiene hueco, tu Pod queda en `Pending` con el evento `0/1 nodes are available: 1 Insufficient cpu`. Requests inflados desperdician capacidad; requests muy bajos llenan un nodo de Pods que luego compiten.
 
 ## Aplicar y comprobar
 
@@ -121,13 +121,13 @@ La API tiene una ruta que hasta ahora no usábamos. `GET /burn?seconds=N` mantie
 En una terminal, abre un túnel a un Pod:
 
 ```bash
-kubectl port-forward deploy/demo 18080:8080
+kubectl port-forward deploy/demo 8080:8080
 ```
 
 En otra terminal, lanza el burn y mira el uso mientras corre:
 
 ```bash
-curl -s "localhost:18080/burn?seconds=30" &
+curl -s "localhost:8080/burn?seconds=30" &
 sleep 25
 kubectl top pod -l app=demo
 wait
@@ -141,7 +141,7 @@ Cierra el port-forward.
 
 ## El límite de memoria
 
-El límite de memoria no se prueba con un curl. Si el proceso pasa `128Mi`, el kernel lo mata y el Pod muestra `OOMKilled`. En la [08b](08b-troubleshooting.md) lo provocas y aprendes a leerlo en `describe`.
+El límite de memoria no se prueba con un curl. Si el proceso pasa `128Mi`, el kernel lo mata y el Pod muestra `OOMKilled`.
 
 ## Guardarraíles de la plataforma
 

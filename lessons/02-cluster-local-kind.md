@@ -51,9 +51,9 @@ kubectl config use-context <el-que-anotaste>
 
 ## La imagen
 
-En el trabajo la imagen no se queda en la laptop. Se construye, se etiqueta con la dirección de un registry y se hace `docker push`. El nodo no tiene tu daemon de Docker. Cuando nace el Pod, el runtime la baja de ese registry. Si es privado, hacen falta credenciales. En la [parte 09](09-diseno-backend.md) hay un ejemplo opcional con un registry privado y CI.
+En producción, las imágenes se publican en un registry y los nodos las descargan de ahí. En la [parte 11](11-ci-cd.md) lo verás con ECR y GitHub Actions.
 
-Aquí no hay push. kind corre cada nodo como un contenedor, con su propio containerd. No ve las imágenes que acabas de construir. `kind load` las copia adentro. Sin eso, el Pod queda en `ImagePullBackOff`.
+Aquí no necesitas un registry. Cada nodo de kind tiene su propio containerd y no ve las imágenes que construyes en tu laptop. `kind load` las copia al cluster. Si no las cargas, el Pod queda en `ImagePullBackOff`.
 
 ```bash
 docker build -t demo-api:1.0 --build-arg APP_VERSION=1.0 app
@@ -76,7 +76,7 @@ El YAML de tu servicio no cambia según quién creó el cluster. Todo el recorri
 
 ## Borrar
 
-Si sigues con el curso, espera al final de la [parte 09](09-diseno-backend.md).
+Si sigues con el curso, espera al final de la [parte 10](10-diseno-backend.md).
 
 ```bash
 kind delete cluster --name backend

@@ -1,4 +1,4 @@
-# Lección 05b. nginx como proxy inverso hacia el Service demo, con su config en un ConfigMap.
+# Lección 07. nginx como proxy inverso hacia el Service demo, con su config en un ConfigMap.
 # Antes: kubectl create configmap nginx-config --from-file=nginx.conf=manifests/nginx/nginx.conf
 apiVersion: apps/v1
 kind: Deployment
