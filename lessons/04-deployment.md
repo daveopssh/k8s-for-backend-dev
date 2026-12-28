@@ -234,19 +234,43 @@ Para Python, `API_TOKEN` también es una variable de entorno. La app la lee con 
 No es **env o Secret**: `env` es cómo recibe el dato el proceso; un Secret es dónde guardas el valor sensible en Kubernetes.
 
 - **`env` con `value`:** configuración no sensible, como un mensaje, un nivel de logs o una URL pública. El valor queda visible en el Deployment.
-- **Secret con `secretKeyRef`:** contraseñas, tokens y API keys. El Deployment solo guarda la referencia; los permisos sobre Secrets controlan quién puede leer el valor.
+- **Secret con `secretKeyRef`:** contraseñas, tokens y API keys. El Deployment solo guarda la referencia.
 - **Secret como archivo:** si la app espera un certificado, una clave o un archivo de credenciales en una ruta, monta el Secret como volumen en vez de convertirlo en env.
 
-Un Secret no es una caja fuerte automática. `stringData` permite escribir texto; su representación en base64 no es cifrado. Quien puede leer el Secret, o ejecutar comandos en un contenedor que lo recibe, puede acceder al valor. No pongas un token real en Git, en pantalla ni en el chat de la IA. El de aquí es falso.
-
 Las env se fijan al arrancar el contenedor. Si actualizas solo el Secret, las env de los contenedores existentes no cambian: necesitas recrear los Pods, por ejemplo con `kubectl rollout restart deployment/demo`. Un Secret montado sin `subPath` sí actualiza sus archivos con el tiempo, pero la app tiene que releerlos.
+
+### Quién puede acceder al Secret
+
+Base64 no es cifrado. Restringimos el acceso a la API de Secrets con **RBAC** (control de acceso basado en roles). Un `Role` define qué operaciones se permiten en el namespace y un `RoleBinding` asigna esos permisos a usuarios, grupos o ServiceAccounts. Da `get`, `list` o `watch` sobre `secrets` solo a quien los necesite: las tres operaciones pueden revelar valores.
+
+Para comprobar si tu usuario puede leer `app-secret` en el namespace actual, sin imprimir el valor:
+
+```bash
+kubectl auth can-i get secret/app-secret
+```
+
+Un `no` solo comprueba ese acceso directo. Quien puede crear un Pod que monte el Secret, o usar `kubectl exec` en un contenedor que ya lo recibe, también puede llegar al valor. No pongas un token real en Git, en pantalla ni en el chat de la IA.
 
 ### Aplicar y comprobar
 
 [`manifests/deployment-03.yaml`](../manifests/deployment-03.yaml) trae las dos env de arriba y, para mostrar ambas formas, monta el mismo Secret, readOnly, en `/var/run/secrets/app`. Nuestra app usa la env, no el archivo: no necesita las dos formas para funcionar. Ese volumen no es un disco persistente.
 
+Primero crea `app-secret` en el mismo namespace que el Deployment. Puedes aplicar el YAML del curso:
+
 ```bash
 kubectl apply -f manifests/secret.yaml
+```
+
+O, si todavía no existe, crearlo directamente con `kubectl`. Elige una de las dos formas: ambas crean un Secret de tipo `Opaque` con la clave `API_TOKEN`.
+
+```bash
+kubectl create secret generic app-secret \
+  --from-literal=API_TOKEN=demo-token-no-es-real
+```
+
+Usa `--from-literal` aquí solo con el token falso: el comando puede quedar en el historial de la terminal. Después aplica el Deployment:
+
+```bash
 kubectl apply -f manifests/deployment-03.yaml
 kubectl rollout status deployment/demo
 kubectl exec deploy/demo -- sh -c 'echo "MESSAGE=$MESSAGE token_len=${#API_TOKEN} version=$APP_VERSION"'
