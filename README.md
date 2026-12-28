@@ -22,7 +22,7 @@ Si ya empaquetas tu backend con Docker, este curso te enseña a leer sus manifie
 | [06 · De Ingress a Gateway API](lessons/06-ingress-gateway.md) | Enrutar por host con NGINX Gateway Fabric. Extra: probar y revertir un cambio blue/green. |
 | [07 · ConfigMaps](lessons/07-configmap.md) | Sacar la configuración de la imagen, con env y con un `nginx.conf` montado como archivo. |
 | [08 · Workers, Jobs y CronJobs](lessons/08-cronjobs.md) | Ejecutar una tarea manual y otra programada que llama a la API dentro del cluster. |
-| [09 · Operaciones](lessons/09-operaciones.md) | Revisar logs, abrir una shell, copiar archivos y resolver un ejercicio de configuración. |
+| [09 · Operaciones](lessons/09-operaciones.md) | Cambiar de contexto y namespace, diagnosticar Pods con eventos y logs, abrir una shell y copiar archivos. |
 | [10 · Diseñar y desplegar un backend](lessons/10-diseno-backend.md) | Diseñar para Kubernetes y desplegar una versión nueva en kind. |
 | [11 · CI/CD: de un commit a EKS](lessons/11-ci-cd.md) | Opcional. Probar cada PR, publicar la imagen en ECR y desplegarla en EKS con GitHub Actions, con dos roles y vuelta atrás automática. |
 | [12 · Monitorear un backend](lessons/12-monitoreo.md) | Opcional, sobre el mismo EKS. Exponer `/metrics`, instalar Prometheus, Alertmanager y Grafana, leer RED y hacer saltar una alerta. |
