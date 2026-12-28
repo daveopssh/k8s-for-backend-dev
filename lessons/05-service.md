@@ -99,6 +99,32 @@ kubectl describe pod -l app=demo
 
 El selector debe coincidir con los labels, y los Pods deben estar Ready. Readiness decide qué Pods reciben tráfico nuevo del Service; no reinicia contenedores.
 
+## Probar desde otro Pod
+
+**1. Abre una shell en un Pod temporal.** Lo creamos en `default`, el mismo namespace que el Service `demo`. La imagen ya trae `curl`.
+
+```bash
+kubectl -n default run curl-demo \
+  --image=curlimages/curl:8.18.0 \
+  --restart=Never --rm -it \
+  --command -- /bin/sh
+```
+
+**2. Desde la shell del Pod, prueba el nombre corto y el completo.**
+
+```bash
+curl -w '\n' http://demo
+curl -w '\n' http://demo.default.svc.cluster.local
+```
+
+Ambos deben devolver el mismo JSON, con `"version": "1.0"` y `"token_set": true`. El nombre corto funciona porque estás en el mismo namespace. En el nombre completo, `demo` es el Service, `default` es el namespace y `svc.cluster.local` es el sufijo DNS para Services en este cluster. A diferencia de `port-forward`, aquí la petición usa el DNS interno y pasa por el ClusterIP.
+
+**3. Sal del Pod y vuelve a tu terminal.** `--rm` borra el Pod al salir.
+
+```bash
+exit
+```
+
 ## Probar desde la laptop
 
 ```bash
