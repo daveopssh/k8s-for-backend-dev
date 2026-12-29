@@ -115,6 +115,11 @@ jobs:
             --alias "$CTX" --kubeconfig "$KUBECONFIG"
           kc() { kubectl --context "$CTX" -n backend "$@"; }
 
+          if ! kc auth can-i get deployment/demo; then
+            echo "::error::Cannot verify read access to deployment/demo in backend. Check the EKS role mapping and have a cluster admin reapply infra/k8s/bootstrap.yaml (README, step 2)."
+            exit 1
+          fi
+
           # Si algo falla, vuelve a la revisión anterior del Deployment y marca el job como fallido.
           rollback() {
             echo "::error::$1; rolling back"
