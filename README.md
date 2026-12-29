@@ -79,9 +79,13 @@ CLUSTER=$(jq -er '.EKS_CLUSTER' <<<"$SETTINGS")
 aws eks update-kubeconfig --region "$REGION" --name "$CLUSTER" --alias eks-backend-demo
 kubectl --context eks-backend-demo get nodes -L node.kubernetes.io/instance-type
 kubectl --context eks-backend-demo -n kube-system get pods -o wide
-kubectl --context eks-backend-demo apply -f infra/k8s/bootstrap.yaml
-kubectl --context eks-backend-demo apply -f app/k8s/serviceaccount.yaml -f app/k8s/service.yaml
+kubectl --context eks-backend-demo apply -f infra/k8s/bootstrap.yaml \
+  -f app/k8s/serviceaccount.yaml -f app/k8s/service.yaml
+kubectl --context eks-backend-demo -n backend auth can-i get deployment/demo \
+  --as=ci-check --as-group=backend-dev-curso-deployers
 ```
+
+La última orden debe responder `yes`. Si borras y vuelves a crear `backend`, también se pierden el Role y el RoleBinding `demo-deployer`. Repite este paso antes de relanzar el despliegue. No apliques todo `app/k8s/`: la imagen del Deployment es un marcador que sustituye Actions.
 
 ### 3. Desplegar y comprobar la versión
 
