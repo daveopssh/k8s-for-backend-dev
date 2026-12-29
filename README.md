@@ -160,7 +160,7 @@ Las dos cambian el cluster, no Git: el siguiente push vuelve a desplegar lo que 
 
 ### 6. Borrar el laboratorio
 
-Deshabilita el workflow, cancela las ejecuciones pendientes y cierra los túneles. Si hiciste la [lección 12](lessons/12-monitoreo.md), desinstala antes la pila de monitoreo (el final de esa lección tiene los comandos).
+Deshabilita el workflow, cancela las ejecuciones pendientes y cierra los túneles. Si hiciste la [lección 12](lessons/12-monitoreo.md), desinstala antes el stack de monitoreo (el final de esa lección tiene los comandos).
 
 ```bash
 tofu -chdir=infra plan -destroy -out=borrar.tfplan
