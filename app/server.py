@@ -14,7 +14,6 @@ TOKEN = os.environ.get("API_TOKEN", "")
 VERSION = os.environ.get("APP_VERSION", "dev")
 RELEASE = os.environ.get("RELEASE", "")
 
-
 # --- Métricas en formato de texto de Prometheus, sin dependencias -------------
 # Solo se cuentan rutas conocidas: una ruta inventada por un cliente se agrupa
 # en "other". Un label con valores sin límite hace crecer la memoria de
